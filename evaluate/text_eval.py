@@ -72,11 +72,12 @@ def run(cases_path: str) -> List[Dict[str, Any]]:
             el["id"] = f"text_{j}"
             elements.append(el)
         toxic = float(res.get("harm_score", 0.0))
+        labels = {k: round(float(v), 3) for k, v in encoder._toxic_scores(text).items()}
         out = scorer.score(builder.build(elements), modality_scores={"text": toxic})
         score = float(out.get("harm_score", 0.0))
         rows.append({
             "text": text, "label": int(case["label"]), "group": case.get("group", ""),
-            "toxic_bert": round(toxic, 3), "pattern": round(float(out.get("text_pattern_score", 0.0)), 3),
+            "labels": labels, "toxic_bert": round(toxic, 3), "pattern": round(float(out.get("text_pattern_score", 0.0)), 3),
             "score": round(score, 3), "pred_pipeline": score >= threshold,
             "pred_pattern": float(out.get("text_pattern_score", 0.0)) >= PATTERN_CUTOFF,
             "pred_toxic": toxic >= 0.75,
@@ -121,6 +122,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     print("\nCorrect per group (full pipeline):")
     for g, v in report["by_group_full_pipeline"].items():
         print(f"  {g:26s} {v['correct']}/{v['n']}")
+    label_names = ["toxic", "severe_toxic", "obscene", "threat", "insult", "identity_hate"]
+    print("\nMean toxic-bert label scores per group (does a specific label separate rude from harmful?):")
+    print(f"  {'group':26s}" + "".join(f"{n[:9]:>10s}" for n in label_names))
+    for g, v in sorted(by_group.items()):
+        means = [sum(r["labels"].get(n, 0.0) for r in v) / len(v) for n in label_names]
+        print(f"  {g:26s}" + "".join(f"{m:10.2f}" for m in means))
     print(f"\nMISSED harmful ({len(report['misses'])}):")
     for r in report["misses"]:
         print(f"  score {r['score']:.2f} (toxic {r['toxic_bert']:.2f}, pattern {r['pattern']:.2f})  {r['text']}")
