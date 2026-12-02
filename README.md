@@ -168,6 +168,18 @@ The three-level label is collapsed to binary: `partially-harmful` and
 `very-harmful` become 1 (about 35 % positive). Pass `--positive very` to treat
 only `very-harmful` as positive. Cite MemeLens and HarMeme if you use it.
 
+**Fixed project setting: `--positive any`.** All reported numbers use this cut
+(train 3008 rows 35.3 % harmful, dev 174 rows 33.9 %, test 354 rows 35.0 %).
+Always pass it explicitly, and delete `data/hateful_memes/.cache/` after
+re-running the conversion (cached features were built from the old labels).
+This is HarMeme (COVID-19 memes, 3 harm levels collapsed to binary), not
+Facebook Hateful Memes, so scores are **not** comparable with published
+Hateful Memes results.
+
+```bash
+python3 -m data.prepare_harmeme --src memelens_harmeme/Harmful_Covid_en__HarMeme --out-dir data/hateful_memes --positive any
+```
+
 ### UCF-Crime (video anomaly evaluation)
 
 UCF-Crime is hosted on Kaggle and must be downloaded manually:
@@ -315,6 +327,28 @@ When `model/checkpoints/hm_fusion/final.joblib` exists, the API uses it for
 requests that contain **both** a caption and an image (`inference_mode =
 learned_fusion`); everything else, and any load failure, falls back to the
 deterministic prototype. Bundles are pickle files: only load ones you trained.
+
+**Baseline (dev, untouched, frozen validation threshold 0.46; HarMeme, `--positive any`)**
+
+| Model | Acc | Prec | Rec | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|---|
+| A text only | 62.1 % | 46.5 % | 79.7 % | 58.8 % | 72.4 % | 55.3 % |
+| B image only | 73.0 % | 56.3 % | 91.5 % | 69.7 % | 87.6 % | 70.5 % |
+| C text + image | 73.6 % | 57.0 % | 89.8 % | 69.7 % | 85.0 % | 67.2 % |
+| D C + policy features | 71.3 % | 54.4 % | 94.9 % | 69.1 % | 84.7 % | 66.3 % |
+| **fusion (final, chosen on validation)** | **69.5 %** | **53.1 %** | **88.1 %** | **66.2 %** | **82.1 %** | **62.5 %** |
+
+How to read it:
+
+- dev has only 174 memes (59 harmful): accuracy is uncertain by about +/-7
+  points and ROC-AUC by about +/-0.07, so B, C, D and fusion are statistically
+  indistinguishable. Text alone (A) is clearly weaker.
+- The fusion model over-flags: 56 % of dev memes are predicted harmful against
+  33.9 % truly harmful (46 false positives, 7 false negatives, precision 53 %).
+- The GAT metrics from `model.train` use a different split (train + dev pooled,
+  re-split 70/15/15) and must not be compared with this table.
+- Dev is used once. Iterate with the cross-validation numbers printed by
+  `model.hm_fusion train --cv-folds 5`, not with dev.
 
 ## Design guarantees (project constraints)
 
