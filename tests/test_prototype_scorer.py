@@ -36,7 +36,7 @@ def test_strong_toxicity_without_phrase_match_is_flagged():
 
 def test_moderate_toxicity_and_benign_text_stay_safe():
     s = PrototypeHarmScorer()
-    assert s.score(_graph("that was rude"), {"text": 0.5})["verdict"] == "SAFE"
+    assert s.score(_graph("that was rude"), {"text": 0.4})["verdict"] == "SAFE"
     assert s.score(_graph("nice weather today"), {"text": 0.02})["verdict"] == "SAFE"
 
 
@@ -47,3 +47,20 @@ def test_explanation_agrees_with_verdict_and_cites_evidence():
     assert "Violence" in r["explanation"] and "text 91" in r["explanation"]
     safe = PrototypeHarmScorer().score(_graph("hello"), {"text": 0.01})
     assert safe["explanation"].startswith("SAFE:")
+
+
+def test_text_only_uses_lower_toxicity_cutoff():
+    """A caption with no other modality is flagged from the text-only cut-off up."""
+    s = PrototypeHarmScorer()
+    harmful = _graph("you are being really unpleasant")  # no phrase pattern
+    assert s.score(harmful, {"text": 0.60})["verdict"] == "HARMFUL"
+    assert s.score(harmful, {"text": 0.45})["verdict"] == "SAFE"      # below the cut-off
+    assert s.score(_graph("what a stupid bug"), {"text": 0.20})["verdict"] == "SAFE"
+
+
+def test_meme_input_keeps_the_conservative_text_cutoff():
+    """With an image present, a mid-range toxic caption alone must NOT flag."""
+    s = PrototypeHarmScorer()
+    g = _graph("you clown")
+    assert s.score(g, {"text": 0.60, "image": 0.0})["verdict"] == "SAFE"
+    assert s.score(g, {"text": 0.80, "image": 0.0})["verdict"] == "HARMFUL"

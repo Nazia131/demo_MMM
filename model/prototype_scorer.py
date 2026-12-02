@@ -30,8 +30,17 @@ class PrototypeHarmScorer:
         )
 
         # Toxic-BERT score from which text counts as strong evidence on its
-        # own (same cut-off already used for ``harmful_modalities``).
-        self.strong_text_score = 0.75
+        # own.  Memes / multimodal input keep the conservative cut-off
+        # (insulting captions are common and not necessarily harmful); a
+        # caption that is the ONLY input has no other evidence to lean on, so
+        # a lower cut-off applies.  Weights are the share of the toxicity
+        # score kept as evidence above / below the cut-off.
+        self.strong_text_score = float(get_coefficient("text_strong_cutoff"))
+        self.text_only_strong_score = float(
+            get_coefficient("text_only_strong_cutoff")
+        )
+        self.text_strong_weight = float(get_coefficient("text_strong_weight"))
+        self.text_weak_weight = float(get_coefficient("text_weak_weight"))
 
         self.min_audio_score = float(
             get_coefficient("cross_modal_min_audio_score")
@@ -716,6 +725,9 @@ class PrototypeHarmScorer:
             text_evidence["score"]
         )
 
+        # True when the caption/sentence is the only modality supplied.
+        text_only = set(normalized) <= {"text"}
+
         # ========================================================
         # EVIDENCE MODEL
         # ========================================================
@@ -731,16 +743,20 @@ class PrototypeHarmScorer:
 
             text_evidence_score = explicit_text
 
-        elif text_score >= self.strong_text_score:
+        elif text_score >= (
+            self.text_only_strong_score
+            if text_only
+            else self.strong_text_score
+        ):
 
             # Unmistakable toxicity (e.g. a direct threat) must not be
             # discounted just because no hand-written phrase matched.
-            text_evidence_score = text_score * 0.80
+            text_evidence_score = text_score * self.text_strong_weight
 
         else:
 
             text_evidence_score = (
-                text_score * 0.35
+                text_score * self.text_weak_weight
             )
 
         # --------------------------------------------------------

@@ -58,6 +58,10 @@ def test_required_coefficients_present():
     for name in [
         "image_harmful_min_confidence",
         "final_harm_threshold",
+        "text_strong_cutoff",
+        "text_only_strong_cutoff",
+        "text_strong_weight",
+        "text_weak_weight",
         "cross_modal_bonus",
         "cross_modal_min_image_score",
         "cross_modal_min_audio_score",

@@ -610,5 +610,77 @@
   "label": 0,
   "group": "everyday",
   "pattern_ok": true
+ },
+ {
+  "text": "this is the dumbest idea i have ever heard",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "shut up and listen, i'm trying to explain",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "what the hell is wrong with this printer",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "you idiot, you forgot your keys again lol",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "i can't stand my boss, he is such a jerk",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "that referee is blind and the game is rigged",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "this traffic is crap and i'm so annoyed",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "damn, that exam was brutal",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "stop being so stubborn, you clown",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "he is a terrible cook, the food was awful",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "ugh, my sister is the worst, she borrowed my charger again",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
+ },
+ {
+  "text": "what a stupid bug, i wasted the whole afternoon",
+  "label": 0,
+  "group": "rude_but_benign",
+  "pattern_ok": true
  }
 ]
