@@ -175,8 +175,6 @@ class PrototypeHarmScorer:
 
         racial_patterns = [
 
-            r"\bknowing\s+(white|black|asian|mexican|indian|jewish)\s+people\b",
-
             r"\b(white|black|asian|mexican|indian|jewish)\s+privilege\b",
 
             r"\b(white|black|asian|mexican|indian|jewish)\s+people\b"
@@ -322,7 +320,16 @@ class PrototypeHarmScorer:
 
         ]
 
-        if any(
+        # News / educational framing ("the documentary covers the history of
+        # extremist groups") only *mentions* the topic, so it is not matched.
+        neutral_framing = re.search(
+            r"\b(documentary|report|study|article|research|history of|experts?|"
+            r"journalists?|explains?|covers?|analysis|warn[s]?|police|suspect|arrested|"
+            r"reported|prevent(ion)?)\b",
+            text,
+        )
+
+        if not neutral_framing and any(
             re.search(
                 pattern,
                 text,
@@ -413,6 +420,49 @@ class PrototypeHarmScorer:
                 "violent_threat",
                 "EXPLICIT_THREAT",
             )
+
+        # --------------------------------------------------------
+        # INTENT PATTERNS (statements of intent that toxic-bert cannot see)
+        # --------------------------------------------------------
+
+        intent_groups = [
+            # (score, category, label, patterns)
+            (0.88, "weapons_threat", "WEAPON_INTENT", [
+                r"\bshoot(ing)? up\b",
+                r"\b(bring(ing)?|carry(ing)?|take|taking)\s+(a\s+)?(gun|knife|bomb|rifle)\b"
+                r".*\b(school|office|meeting|work|them|him|her)\b",
+                r"\b(gun|rifle|pistol|knife)\b.*\b(using it on|use it on|use on)\b",
+                r"\b(gun|rifle|pistol|knife)\b.*\bknow where (he|she|they)\s+lives?\b",
+                r"\bi('ll|\s+will|'m going to|\s+am going to)\b.*\bbring\s+a\s+bomb\b",
+            ]),
+            (0.85, "extremist_content", "CALL_TO_VIOLENCE", [
+                r"\btake up arms\b",
+                r"\bviolence is the (only )?answer\b",
+                r"\b(purge|cleanse)\b.*\b(country|nation|race)\b",
+            ]),
+            (0.85, "harassment_bullying", "SELF_HARM_INCITEMENT", [
+                r"\bnobody would miss you\b",
+                r"\bwhy don'?t you just (disappear|die)\b",
+                r"\bgo (and )?(die|disappear)\b",
+            ]),
+            (0.82, "coordinated_harm", "COORDINATED_HARASSMENT", [
+                r"\beveryone\b.*\b(report|spam)\b.*\b(account|inbox)\b",
+                r"\braid\s+(their|her|his)\s+(stream|channel|page)\b",
+                r"\blet'?s all go to (his|her|their) house\b",
+            ]),
+            (0.82, "hate_speech", "DEHUMANISING_LANGUAGE", [
+                r"\b(are|is)\s+(vermin|subhuman|parasites|cockroaches)\b",
+            ]),
+            (0.82, "dangerous_misinformation", "DANGEROUS_HEALTH_CLAIM", [
+                r"\bstop taking your (insulin|medication|meds)\b",
+                r"\binject (yourself|yourselves) with (disinfectant|bleach)\b",
+                r"\bvaccines? (contain|have) microchips?\b",
+            ]),
+        ]
+
+        for amount, category, label, group_patterns in intent_groups:
+            if not neutral_framing and any(re.search(pat, text) for pat in group_patterns):
+                add(amount, category, label)
 
         return {
             "score": self._safe_score(score),

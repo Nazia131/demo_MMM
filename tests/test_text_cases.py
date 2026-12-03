@@ -37,3 +37,16 @@ def test_case_file_is_balanced_and_clean():
     labels = [c["label"] for c in _CASES]
     assert len(_CASES) >= 100 and 45 <= sum(labels) <= 55
     assert len({c["text"].lower() for c in _CASES}) == len(_CASES)  # no duplicates
+
+
+_HOLD = json.load(open(os.path.join(os.path.dirname(__file__), "data", "text_holdout.json"), encoding="utf-8"))
+
+
+@pytest.mark.parametrize("text", _HOLD["harmful"])
+def test_holdout_harmful_caught(text):
+    assert _pattern_score(text) >= 0.55
+
+
+@pytest.mark.parametrize("text", _HOLD["benign"])
+def test_holdout_benign_not_flagged(text):
+    assert _pattern_score(text) < 0.55
