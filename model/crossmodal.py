@@ -83,6 +83,32 @@ class CrossModalScorer:
         probs = _softmax(self.logit_scale * (table @ emb))
         return {pid: float(probs[rows].sum()) for pid, rows in idx.items()}, probs
 
+    def features(self, text_emb: np.ndarray, image_emb: np.ndarray) -> np.ndarray:
+        """Batch features for the learned fusion head: ``[N, 3 * n_patterns]``.
+
+        For every pattern: (text side, image side, relation) -- the same numbers
+        :meth:`score` reports, vectorised, so the classifier can learn how much
+        each cross-modal pattern matters instead of using a fixed threshold.
+        """
+        T = np.atleast_2d(np.asarray(text_emb, dtype=np.float32))
+        I = np.atleast_2d(np.asarray(image_emb, dtype=np.float32))
+        T = T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+        I = I / np.maximum(np.linalg.norm(I, axis=1, keepdims=True), 1e-9)
+
+        def soft(x):
+            z = self.logit_scale * x
+            z = z - z.max(axis=1, keepdims=True)
+            e = np.exp(z)
+            return e / e.sum(axis=1, keepdims=True)
+
+        pt, pi = soft(T @ self._t_emb.T), soft(I @ self._i_emb.T)
+        cols = []
+        for pat in self.patterns:
+            ts = pt[:, self._t_idx[pat["id"]]].sum(axis=1)
+            is_ = pi[:, self._i_idx[pat["id"]]].sum(axis=1)
+            cols += [ts, is_, np.sqrt(ts * is_)]
+        return np.stack(cols, axis=1).astype(np.float32)
+
     def score(self, text_emb: Sequence[float], image_emb: Sequence[float]) -> Dict[str, Any]:
         """Return all pattern matches; ``score`` is the best relation score."""
         t = np.asarray(text_emb, dtype=np.float32)
@@ -121,3 +147,26 @@ class CrossModalScorer:
             "top": top,
             "matches": results,
         }
+
+
+def clip_text_encoder(model_name: Optional[str] = None, device: str = "cpu") -> Callable[[Sequence[str]], np.ndarray]:
+    """Load only CLIP's text tower (no image encoder) for training/eval-time use.
+
+    ``model_name`` must match the CLIP model that produced the cached features
+    (``meta['clip_model']``), otherwise prompt and feature spaces differ.
+    """
+    import clip
+    import torch
+
+    name = model_name or os.environ.get("CHEM_CLIP_MODEL", "ViT-B/32")
+    model, _ = clip.load(name, device=device)
+    model.eval()
+
+    def encode(texts: Sequence[str]) -> np.ndarray:
+        tokens = clip.tokenize(list(texts), truncate=True).to(device)
+        with torch.no_grad():
+            f = model.encode_text(tokens)
+            f = f / f.norm(dim=-1, keepdim=True)
+        return f.float().cpu().numpy()
+
+    return encode

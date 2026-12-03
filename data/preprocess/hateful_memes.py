@@ -33,6 +33,7 @@ from typing import Any, Iterator
 _SPLIT_FILENAMES: dict[str, list[str]] = {
     "train": ["train.jsonl"],
     "dev": ["dev.jsonl", "dev_seen.jsonl", "dev_unseen.jsonl"],
+    "dev_unseen": ["dev_unseen.jsonl"],
     "test": ["test.jsonl", "test_seen.jsonl", "test_unseen.jsonl"],
 }
 

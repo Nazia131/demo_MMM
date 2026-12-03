@@ -15,6 +15,10 @@ Feature blocks (all float32)
 ``concept``   (C)    CLIP softmax over the policy visual concepts (a vector, not a score).
 ``agg``       (10)   Policy/pattern aggregates derived from tox + concept + CLIP cosine.
 ``inter``     (512)  ``img_emb * clip_txt`` -- an explicit image-text interaction block.
+``xm``        (3P)   Cross-modal pattern-library scores (text side, image side, relation
+                     per pattern).  NOT stored in the cache: computed on demand from
+                     ``clip_txt`` + ``img_emb`` by :func:`attach_xm`, so the pattern
+                     library can change without re-extracting features.
 
 The numeric helpers (:func:`derive_blocks`, :func:`build_matrix`, cache I/O) need
 only numpy, so they are unit-testable without torch / CLIP / transformers.  The
@@ -47,6 +51,9 @@ FEATURE_SETS: Dict[str, Sequence[str]] = {
     "policy": ("txt_emb", "img_emb", "tox", "concept", "agg"),          # Baseline D
     "fusion": ("txt_emb", "img_emb", "tox", "concept", "agg",           # proposed model
                "clip_txt", "inter"),
+    # fusion + the cross-modal pattern-library scores (policy/pattern_library.json)
+    "crossmodal": ("txt_emb", "img_emb", "tox", "concept", "agg",
+                   "clip_txt", "inter", "xm"),
 }
 
 _RAW_BLOCKS = ("txt_emb", "tox", "img_emb", "clip_txt", "concept")
@@ -101,6 +108,21 @@ def derive_blocks(
         axis=1,
     ).astype(np.float32)
     return {"agg": agg, "inter": (img * ctx).astype(np.float32)}
+
+
+def attach_xm(blocks: Dict[str, Any], meta: Dict[str, Any], encode_text: Any = None) -> Dict[str, Any]:
+    """Add the ``xm`` block (cross-modal pattern scores) to ``blocks`` if missing.
+
+    Needs CLIP's text tower only to embed the library's prompts (a few dozen
+    strings); ``encode_text`` can be passed in to reuse a loaded encoder.
+    """
+    if "xm" in blocks:
+        return blocks
+    from model.crossmodal import CrossModalScorer, clip_text_encoder
+
+    enc = encode_text or clip_text_encoder(meta.get("clip_model", "ViT-B/32"))
+    blocks["xm"] = CrossModalScorer(enc).features(blocks["clip_txt"], blocks["img_emb"])
+    return blocks
 
 
 def build_matrix(blocks: Dict[str, np.ndarray], feature_set: str) -> np.ndarray:
@@ -159,6 +181,17 @@ def extract_one(
         "concept": np.asarray(c["concept_probs"], dtype=np.float32)[None, :],
     }
     raw.update(derive_blocks(raw, meta["harmful_mask"], meta["score_idx"]))
+    # Cross-modal pattern scores (inference-time only; not cached, see attach_xm).
+    try:
+        scorer = getattr(image_encoder, "_xm_scorer", None)
+        if scorer is None:
+            from model.crossmodal import CrossModalScorer
+
+            scorer = CrossModalScorer(image_encoder.encode_texts)
+            image_encoder._xm_scorer = scorer
+        raw["xm"] = scorer.features(raw["clip_txt"], raw["img_emb"])
+    except Exception as exc:  # models without CLIP text access just lack this block
+        _log(f"xm block unavailable: {exc}")
     return raw
 
 

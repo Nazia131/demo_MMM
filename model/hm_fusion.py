@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from model.hm_features import FEATURE_SETS, build_matrix, default_cache_path, load_features
+from model.hm_features import FEATURE_SETS, attach_xm, build_matrix, default_cache_path, load_features
 
 SEED = 42
 DEFAULT_OUT_DIR = os.path.join(os.path.dirname(__file__), "checkpoints", "hm_fusion")
@@ -424,6 +424,8 @@ def train_all(
     labels = feats["labels"].astype(int)
     if (labels < 0).any():
         raise ValueError("Train split contains unlabeled rows (label -1).")
+    if any("xm" in FEATURE_SETS[fs] for fs in (feature_sets or FEATURE_SETS)):
+        attach_xm(feats, feats["meta"])
 
     if cv_folds >= 2:
         groups = group_ids(feats["texts"], feats["img_md5"])
@@ -485,7 +487,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
 
     p_ex = sub.add_parser("extract", help="Extract + cache features for splits.")
     p_ex.add_argument("--data-dir", default=os.path.join("data", "hateful_memes"))
-    p_ex.add_argument("--splits", nargs="+", default=["train", "dev"], choices=["train", "dev", "test"])
+    p_ex.add_argument("--splits", nargs="+", default=["train", "dev"], choices=["train", "dev", "dev_unseen", "test"])
     p_ex.add_argument("--limit", type=int, default=None, help="Use only the first N samples (smoke test).")
 
     p_tr = sub.add_parser("train", help="Train baselines + fusion on cached TRAIN features.")

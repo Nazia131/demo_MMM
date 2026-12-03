@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
-from model.hm_features import default_cache_path, load_features
+from model.hm_features import FEATURE_SETS, attach_xm, default_cache_path, load_features
 from model.hm_fusion import DEFAULT_OUT_DIR, FusionBundle, metric_report, _norm_text
 
 _BASELINE_NAMES = {
@@ -149,10 +149,10 @@ def error_analysis(dev: Dict[str, Any], prob: np.ndarray, thr: float, per_group:
     return out
 
 
-def evaluate(data_dir: str, bundle_dir: str, out_dir: str, run_all: bool) -> Dict[str, Any]:
-    dev_path = default_cache_path(data_dir, "dev")
+def evaluate(data_dir: str, bundle_dir: str, out_dir: str, run_all: bool, split: str = "dev") -> Dict[str, Any]:
+    dev_path = default_cache_path(data_dir, split)
     if not os.path.isfile(dev_path):
-        raise FileNotFoundError(f"{dev_path} not found. Run: python -m model.hm_fusion extract --splits dev")
+        raise FileNotFoundError(f"{dev_path} not found. Run: python -m model.hm_fusion extract --splits " + split)
     dev = load_features(dev_path)
     if (dev["labels"] < 0).any():
         raise ValueError("dev split has unlabeled rows; cannot compute metrics.")
@@ -173,6 +173,8 @@ def evaluate(data_dir: str, bundle_dir: str, out_dir: str, run_all: bool) -> Dic
         bundle = FusionBundle.load(os.path.join(bundle_dir, f"{name}.joblib"))
         if bundle.meta["feature_version"] != dev["meta"]["feature_version"]:
             raise ValueError(f"{name}: feature_version mismatch between bundle and dev cache.")
+        if "xm" in FEATURE_SETS[bundle.feature_set]:
+            attach_xm(dev, dev["meta"])
         p = bundle.predict_proba(dev)
         probs[name] = p
         results["dev"][name] = metric_report(dev["labels"], p, bundle.threshold)
@@ -187,7 +189,7 @@ def evaluate(data_dir: str, bundle_dir: str, out_dir: str, run_all: bool) -> Dic
                   f"{_pct(r['recall'])} {_pct(r['f1'])} {_pct(r['roc_auc'])} {_pct(r['pr_auc'])}"
                   f"{marker if name == final else ''}")
         print()
-    print_report("CHEM HATEFUL MEMES EVALUATION (dev, untouched)", results["dev"][final])
+    print_report("CHEM HATEFUL MEMES EVALUATION (%s, untouched)" % split, results["dev"][final])
 
     results["error_analysis_file"] = os.path.join(out_dir, "hm_error_analysis.json")
     ea = error_analysis(dev, probs[final], float(results["dev"][final]["threshold"]))
@@ -209,8 +211,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--bundle-dir", default=DEFAULT_OUT_DIR)
     parser.add_argument("--out-dir", default="evaluate_outputs")
     parser.add_argument("--all", action="store_true", help="Also report baselines A-D.")
+    parser.add_argument("--split", default="dev", choices=["dev", "dev_unseen"],
+                        help="Labelled held-out split (extract it first).")
     args = parser.parse_args(argv)
-    evaluate(args.data_dir, args.bundle_dir, args.out_dir, args.all)
+    evaluate(args.data_dir, args.bundle_dir, args.out_dir, args.all, args.split)
 
 
 if __name__ == "__main__":

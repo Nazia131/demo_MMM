@@ -59,8 +59,10 @@ def _write_cache(path, n, seed, **kw):
 def test_feature_set_dimensions():
     rows, *_ = _fake_rows(3, 0)
     blocks = {k: np.concatenate([r[k] for r in rows]) for k in rows[0]}
+    blocks["xm"] = np.zeros((3, 21), np.float32)  # attach_xm adds this at train/eval time
     dims = {fs: hf.build_matrix(blocks, fs).shape[1] for fs in hf.FEATURE_SETS}
-    assert dims == {"text": 774, "image": 537, "concat": 1280, "policy": 1321, "fusion": 2345}
+    assert dims == {"text": 774, "image": 537, "concat": 1280, "policy": 1321, "fusion": 2345,
+                    "crossmodal": 2366}
     assert blocks["agg"].shape == (3, 10) and blocks["inter"].shape == (3, 512)
 
 

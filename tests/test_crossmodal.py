@@ -81,3 +81,37 @@ def test_graph_edges_use_node_indices_the_ui_can_resolve():
     assert all("index" in n for n in g["nodes"])
     hot = [e for e in g["edges"] if e["edge_type_name"] == "harmful_pattern"]
     assert hot and {hot[0]["source"], hot[0]["target"]} == {0, 1}
+
+
+def test_batch_features_match_single_score(scorer):
+    t, i = fake_encode([CONTROL])[0], fake_encode([KNIFE])[0]
+    feats = scorer.features(t[None], i[None])
+    assert feats.shape == (1, 3 * len(scorer.patterns))
+    single = scorer.score(t, i)["matches"]
+    by_id = {m["id"]: m for m in single}
+    for k, pat in enumerate(scorer.patterns):
+        assert feats[0, 3 * k] == pytest.approx(by_id[pat["id"]]["text_score"], abs=1e-3)
+        assert feats[0, 3 * k + 2] == pytest.approx(by_id[pat["id"]]["score"], abs=1e-3)
+
+
+def test_attach_xm_adds_block_and_is_idempotent(scorer):
+    from model.hm_features import attach_xm
+
+    blocks = {"clip_txt": fake_encode([CONTROL, RECIPE]), "img_emb": fake_encode([KNIFE, KNIFE])}
+    attach_xm(blocks, {}, encode_text=fake_encode)
+    assert blocks["xm"].shape == (2, 3 * len(scorer.patterns))
+    first = blocks["xm"]
+    attach_xm(blocks, {}, encode_text=fake_encode)
+    assert blocks["xm"] is first
+    # harmful caption + knife must out-score a recipe caption + knife on the weapon pattern
+    k = [p["id"] for p in scorer.patterns].index("XM-WEAPON-CONTROL")
+    assert blocks["xm"][0, 3 * k + 2] > blocks["xm"][1, 3 * k + 2]
+
+
+def test_dev_unseen_split_resolves(tmp_path):
+    import json
+    from data.preprocess.hateful_memes import load_hateful_memes
+
+    (tmp_path / "dev_unseen.jsonl").write_text(json.dumps({"id": 1, "img": "img/1.png", "text": "x", "label": 1}) + "\n")
+    (tmp_path / "dev_seen.jsonl").write_text(json.dumps({"id": 2, "img": "img/2.png", "text": "y", "label": 0}) + "\n")
+    assert [s["id"] for s in load_hateful_memes(str(tmp_path), "dev_unseen")] == ["1"]
