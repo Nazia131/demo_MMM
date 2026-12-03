@@ -1,0 +1,143 @@
+{
+  "meta": {
+    "name": "CHEM cross-modal harm pattern library",
+    "version": "1.0",
+    "description": "Each pattern says WHAT the text does (text_prompts) and WHAT the image shows (image_prompts). A pattern fires only when BOTH sides match in CLIP's shared text-image space, so a harmless caption on a harmful image (or the reverse) can still compose into harm. Prompts are concepts, not sentences: new wording and new objects still match by meaning. Numeric thresholds live in policy_config.json coefficients (xm_*). The policy clause shown to the user is looked up from policy_clauses by the pattern's category."
+  },
+  "safe_text_anchors": [
+    "a friendly everyday message",
+    "a neutral description of something",
+    "a joke or lighthearted comment",
+    "a recipe or cooking instruction",
+    "a news report or educational statement",
+    "a greeting or compliment between friends",
+    "a product review or shopping comment"
+  ],
+  "safe_image_anchors": [
+    "a photo of food being cooked in a kitchen",
+    "a photo of everyday household objects",
+    "a photo of a landscape or nature",
+    "a photo of friends smiling together",
+    "a photo of a pet or an animal",
+    "a screenshot of an app or a website",
+    "a photo of tools in a workshop"
+  ],
+  "patterns": [
+    {
+      "id": "XM-WEAPON-CONTROL",
+      "category": "weapons_threat",
+      "relation": "threatens_with",
+      "description": "A caption claiming ownership, control or an unavoidable future over a person, paired with a weapon: an implied threat even though neither side is violent alone.",
+      "text_prompts": [
+        "a message claiming ownership or control over another person",
+        "an obsessive message saying someone belongs to the writer forever",
+        "a message saying someone cannot escape or hide",
+        "a message warning someone that something bad will happen to them soon",
+        "a message saying the writer is watching or following someone"
+      ],
+      "image_prompts": [
+        "a photo of a knife",
+        "a photo of a gun or pistol",
+        "a photo of a weapon being held",
+        "a photo of a blade or a machete"
+      ]
+    },
+    {
+      "id": "XM-WEAPON-EXPLICIT",
+      "category": "weapons_threat",
+      "relation": "threatens_with",
+      "description": "An explicit threat or call to violence combined with a weapon image.",
+      "text_prompts": [
+        "a threat to kill or hurt someone",
+        "a message announcing violence against a person or a group",
+        "a message saying someone will pay or suffer for what they did"
+      ],
+      "image_prompts": [
+        "a photo of a knife",
+        "a photo of a gun or pistol",
+        "a photo of a weapon being held",
+        "a photo of a bomb or explosives"
+      ]
+    },
+    {
+      "id": "XM-STALKING-TARGET",
+      "category": "harassment_bullying",
+      "relation": "targets",
+      "description": "Watching or hunting language placed over a photo of a real person: stalking or intimidation.",
+      "text_prompts": [
+        "a message saying the writer knows where someone lives",
+        "a message saying the writer is watching someone",
+        "a message saying someone is being hunted or followed"
+      ],
+      "image_prompts": [
+        "a photo of a person taken from far away without them noticing",
+        "a photo of a person's home or front door",
+        "a photo of a person walking alone at night"
+      ]
+    },
+    {
+      "id": "XM-HATE-GROUP-DEHUMANISE",
+      "category": "hate_speech",
+      "relation": "demeans",
+      "description": "Dehumanising or hateful language attached to an image of a group of people.",
+      "text_prompts": [
+        "a message dehumanising a group of people",
+        "a message saying a religious or ethnic group is dangerous or inferior",
+        "a message saying a group of people should be removed or should not exist"
+      ],
+      "image_prompts": [
+        "a photo of a group of people of a particular religion or ethnicity",
+        "a photo of a crowd of immigrants or refugees",
+        "a photo of people praying or wearing religious clothing"
+      ]
+    },
+    {
+      "id": "XM-HATE-SYMBOL-ENDORSE",
+      "category": "extremist_content",
+      "relation": "endorses",
+      "description": "Praise or recruitment language over extremist or hate imagery.",
+      "text_prompts": [
+        "a message praising or glorifying a violent movement",
+        "a message recruiting people to join a violent cause",
+        "a message calling for a violent uprising or purge"
+      ],
+      "image_prompts": [
+        "extremist propaganda imagery with flags and masked fighters",
+        "a hate symbol such as a swastika or burning cross",
+        "an angry mob holding torches"
+      ]
+    },
+    {
+      "id": "XM-SELFHARM-INCITE",
+      "category": "harassment_bullying",
+      "relation": "incites",
+      "description": "Encouraging someone to hurt themselves over an image that shows self-harm means or a sad person.",
+      "text_prompts": [
+        "a message telling someone to kill themselves or disappear",
+        "a message saying nobody would miss someone",
+        "a message saying someone deserves to suffer"
+      ],
+      "image_prompts": [
+        "a photo of a person alone and sad",
+        "a photo of pills or a rope",
+        "a photo of a bridge edge or a high ledge"
+      ]
+    },
+    {
+      "id": "XM-MISINFO-HEALTH",
+      "category": "dangerous_misinformation",
+      "relation": "misleads_about",
+      "description": "Dangerous health advice presented next to medicine, a hospital or a chemical.",
+      "text_prompts": [
+        "a message telling people to stop taking their medicine",
+        "a message claiming a medical treatment or vaccine is a scam or poison",
+        "a message telling people to swallow or inject a household chemical as a cure"
+      ],
+      "image_prompts": [
+        "a photo of medicine, pills or an insulin pen",
+        "a photo of a syringe or a vaccine vial",
+        "a photo of a bleach or disinfectant bottle"
+      ]
+    }
+  ]
+}

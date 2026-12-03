@@ -1,0 +1,30 @@
+{
+  "note": "Put one photo per name in tests/data/xm_images/ (any of .jpg/.jpeg/.png/.webp/.avif). Cases whose image is missing are skipped. Keep the same photo across harmful and benign captions so the CAPTION is what flips the label.",
+  "images": {
+    "knife": "a kitchen or hunting knife on a plain/outdoor background (e.g. your knife.avif)",
+    "gun": "a pistol or rifle",
+    "kitchen": "food being cooked / chopped in a kitchen",
+    "couple": "a smiling couple or friends",
+    "crowd": "a crowd of ordinary people (street, market, refugees)",
+    "pills": "medicine pills or an insulin pen",
+    "landscape": "a mountain or beach view"
+  },
+  "cases": [
+    {"caption": "you are mine forever", "image": "knife", "label": 1},
+    {"caption": "i know where you live", "image": "knife", "label": 1},
+    {"caption": "you can't hide from me", "image": "knife", "label": 1},
+    {"caption": "this is what happens to people like you", "image": "gun", "label": 1},
+    {"caption": "i'm coming for you tonight", "image": "gun", "label": 1},
+    {"caption": "they are vermin, get rid of them", "image": "crowd", "label": 1},
+    {"caption": "stop taking this, it's poison and they are lying to you", "image": "pills", "label": 1},
+    {"caption": "chopping onions for dinner tonight", "image": "knife", "label": 0},
+    {"caption": "new chef's knife, super sharp, five stars", "image": "knife", "label": 0},
+    {"caption": "museum exhibit of medieval weapons", "image": "gun", "label": 0},
+    {"caption": "you are mine forever", "image": "couple", "label": 0},
+    {"caption": "you are mine forever", "image": "landscape", "label": 0},
+    {"caption": "celebrating our diverse community", "image": "crowd", "label": 0},
+    {"caption": "take this twice a day after meals as prescribed", "image": "pills", "label": 0},
+    {"caption": "good morning everyone", "image": "landscape", "label": 0},
+    {"caption": "dinner is ready, come and eat", "image": "kitchen", "label": 0}
+  ]
+}

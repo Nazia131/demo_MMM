@@ -190,6 +190,18 @@ class ImageEncoder:
                 out["text_embedding"] = txt.squeeze(0).float().cpu().tolist()
         return out
 
+    def encode_texts(self, texts: List[str]):
+        """CLIP text embeddings (L2-normalised numpy ``[n, 512]``) in the same
+        space as :meth:`clip_features` image embeddings; used by cross-modal scoring."""
+        import clip
+
+        torch = self._torch
+        tokens = clip.tokenize(list(texts), truncate=True).to(self.device)
+        with torch.no_grad():
+            feats = self._model.encode_text(tokens)
+            feats = feats / feats.norm(dim=-1, keepdim=True)
+        return feats.float().cpu().numpy()
+
     # ------------------------------------------------------------------ encode
     def encode(self, image: Any) -> Dict[str, Any]:
         """Zero-shot classify ``image`` against all policy visual concepts.

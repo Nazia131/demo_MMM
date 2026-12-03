@@ -52,3 +52,5 @@ wandb/
 
 # Graph caches
 model/cache/
+tests/data/xm_images/*
+!tests/data/xm_images/.gitkeep

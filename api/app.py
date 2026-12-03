@@ -67,6 +67,7 @@ class CHEMPipeline:
         self.audio_encoder = None
         self.audio_error: Optional[str] = None
         self.video_encoder = None
+        self.crossmodal = None
 
         self.graph_builder = None
         self.harm_scorer = None
@@ -226,6 +227,7 @@ class CHEMPipeline:
             # ---------------------------------------------------------- #
 
             self._load_fusion()
+            self._load_crossmodal()
 
             # ---------------------------------------------------------- #
             # Optional explainability
@@ -280,6 +282,21 @@ class CHEMPipeline:
             )
 
             traceback.print_exc()
+
+    def _load_crossmodal(self) -> None:
+        """Cross-modal pattern scorer on CLIP's shared space; never raises."""
+        self.crossmodal = None
+        try:
+            from model.crossmodal import CrossModalScorer
+
+            self.crossmodal = CrossModalScorer(self.image_encoder.encode_texts)
+            print(
+                f"[CHEM][api] Cross-modal scorer ready "
+                f"({len(self.crossmodal.patterns)} pattern(s))."
+            )
+        except Exception as exc:
+            self.crossmodal = None
+            print(f"[CHEM][api] Cross-modal scorer unavailable ({exc}).")
 
     def _load_fusion(self) -> None:
         """Load the trained fusion bundle if present; never raises.
@@ -594,7 +611,47 @@ class CHEMPipeline:
             "[CHEM][api] Building Content Composition Graph..."
         )
 
+        # Cross-modal pattern matching (caption/OCR text x image) in CLIP space.
+        # Fired patterns mark the text and image nodes as harmful so the graph
+        # builder creates the compositional ``harmful_pattern`` edge between them.
+        xm = {"score": 0.0, "fired": False, "top": None, "matches": []}
+        xm_caption = text or ocr_text
+        if self.crossmodal is not None and xm_caption and pil_for_fusion is not None:
+            try:
+                feats = self.image_encoder.clip_features(
+                    pil_for_fusion, caption=xm_caption
+                )
+                xm = self.crossmodal.score(
+                    feats["text_embedding"], feats["image_embedding"]
+                )
+                if xm["fired"]:
+                    top = xm["top"]
+                    print(
+                        f"[CHEM][api] Cross-modal pattern {top['id']} fired "
+                        f"(score {top['score']:.2f})."
+                    )
+                    for el in elements:
+                        if el.get("type") in ("text", "image") and not el.get("harmful_signal"):
+                            if el.get("label") in ("text",) or el.get("type") == "image":
+                                el["harmful_signal"] = True
+                                el["policy_category"] = top["category"]
+            except Exception as exc:
+                warnings.append(f"Cross-modal analysis failed: {exc}")
+
         graph = self.graph_builder.build(elements)
+
+        # Annotate the compositional edge(s) with the matched relation so the UI
+        # and the explanation can say *how* the modalities combine.
+        if xm["fired"]:
+            top = xm["top"]
+            for edge in graph.get("edges", []):
+                if edge.get("edge_type_name") == "harmful_pattern":
+                    src = graph["nodes"][edge["source"]]
+                    dst = graph["nodes"][edge["target"]]
+                    if {src.get("modality"), dst.get("modality")} == {"text", "image"}:
+                        edge["relation"] = top["relation"]
+                        edge["pattern_id"] = top["id"]
+                        edge["score"] = top["score"]
 
         # ==============================================================
         # DETERMINISTIC PROTOTYPE SCORING
@@ -659,6 +716,13 @@ class CHEMPipeline:
                     f"falling back to prototype: {exc}"
                 )
 
+        # A fired cross-modal pattern is compositional evidence the fusion head
+        # (trained on memes) never saw: it can raise, never lower, the verdict.
+        if xm["fired"]:
+            if final_score < threshold:
+                inference_mode = "cross_modal_pattern"
+            final_score = max(final_score, threshold, xm["score"])
+
         verdict = (
             "HARMFUL"
             if final_score >= threshold
@@ -692,7 +756,15 @@ class CHEMPipeline:
             "",
         )
 
-        if inference_mode == "learned_fusion":
+        if xm["fired"]:
+            top = xm["top"]
+            explanation = (
+                f"Cross-modal pattern {top['id']}: the text "
+                f"({top['text_score']:.2f}) and the image ({top['image_score']:.2f}) "
+                f"combine as '{top['relation']}' (relation score {top['score']:.2f}). "
+                f"{top['description']} " + explanation
+            )
+        elif inference_mode == "learned_fusion":
             explanation = (
                 f"Verdict from the learned text+image fusion model "
                 f"(harmful probability {final_score:.2f}, decision threshold "
@@ -800,6 +872,13 @@ class CHEMPipeline:
             ),
 
             "explanation": explanation,
+
+            "cross_modal": {
+                "fired": bool(xm["fired"]),
+                "score": round(float(xm["score"]), 4),
+                "top": xm["top"],
+                "matches": xm["matches"][:3],
+            },
 
             "inference_mode": inference_mode,
 
