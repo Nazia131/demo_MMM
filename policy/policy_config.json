@@ -262,6 +262,7 @@
     "audio_acoustic_weight": 0.3,
     "gat_vs_pattern_weight": 0.7,
     "pattern_similarity_weight": 0.3,
+    "gat_weight": 0.5,
     "xm_logit_scale": 100.0,
     "xm_min_side_score": 0.2,
     "xm_fire_threshold": 0.35,

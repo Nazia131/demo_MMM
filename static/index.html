@@ -730,7 +730,9 @@ function renderResult(d) {
   const rs=document.getElementById('r-status');
   rs.innerHTML=verdict==='HARMFUL'
     ?'<span style="color:var(--red)">VIOLATION DETECTED</span>'
-    :'<span style="color:var(--green)">CLEAR</span>';
+    :(d.review_recommended
+      ?'<span style="color:var(--amber)">REVIEW SUGGESTED</span>'
+      :'<span style="color:var(--green)">CLEAR</span>');
 
   // Policies triggered
   const rp=document.getElementById('r-policies');

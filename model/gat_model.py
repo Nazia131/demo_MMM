@@ -58,6 +58,7 @@ GAT_HEADS: int = 8               # attention heads in layer 1
 GAT_NUM_CLASSES: int = 2         # SAFE (0) / HARMFUL (1)
 GAT_DROPOUT: float = 0.3         # dropout applied inside both GATConv layers
 GAT_OUT_CHANNELS: int = 128      # layer-2 width feeding the pooled readout/MLP head
+GAT_NUM_EDGE_TYPES: int = 5      # one-hot edge-type width (== len(policy_config.edge_types))
 
 
 def _embedding_dim_from_config() -> Optional[int]:
@@ -136,6 +137,17 @@ class CHEMGraphAttentionNetwork(nn.Module):
                 "meta.embedding_dim (%d)." % (in_channels, configured)
             )
 
+        try:
+            from graph.edge_types import EDGE_TYPES
+
+            if len(EDGE_TYPES) != GAT_NUM_EDGE_TYPES:
+                raise ValueError(
+                    "GAT_NUM_EDGE_TYPES (%d) does not match policy_config edge_types (%d)."
+                    % (GAT_NUM_EDGE_TYPES, len(EDGE_TYPES))
+                )
+        except ImportError:  # pragma: no cover - graph package optional in isolation
+            pass
+
         self.in_channels = int(in_channels)
         self.hidden_channels = int(hidden_channels)
         self.heads = int(heads)
@@ -149,6 +161,7 @@ class CHEMGraphAttentionNetwork(nn.Module):
             heads=self.heads,
             dropout=self.dropout,
             concat=True,
+            edge_dim=GAT_NUM_EDGE_TYPES,   # relation type enters the attention score
         )
 
         # Layer 2: single-head attention to a GAT_OUT_CHANNELS-wide node state
@@ -160,27 +173,62 @@ class CHEMGraphAttentionNetwork(nn.Module):
             heads=1,
             concat=False,
             dropout=self.dropout,
+            edge_dim=GAT_NUM_EDGE_TYPES,
         )
 
         # MLP head over [mean-pool ‖ max-pool] of the node states.  Max pooling
         # keeps a single strongly harmful node from being averaged away.
         self.classifier = nn.Sequential(
-            nn.Linear(2 * self.out_channels, self.out_channels),
+            nn.Linear(2 * self.out_channels + 2 * GAT_NUM_EDGE_TYPES, self.out_channels),
             nn.ELU(),
             nn.Dropout(self.dropout),
             nn.Linear(self.out_channels, self.num_classes),
         )
 
     @staticmethod
-    def _readout(h: torch.Tensor, batch: torch.Tensor) -> torch.Tensor:
-        """Concatenate mean- and max-pooled node states per graph."""
-        return torch.cat([global_mean_pool(h, batch), global_max_pool(h, batch)], dim=-1)
+    def _edge_attr(x: torch.Tensor, edge_index: torch.Tensor,
+                   edge_type: Optional[torch.Tensor]) -> torch.Tensor:
+        """One-hot edge-type features ``[E, GAT_NUM_EDGE_TYPES]``.
+
+        Without ``edge_type`` (older callers, explainers) all edges look alike,
+        which reproduces the previous type-blind behaviour.
+        """
+        n_edges = edge_index.size(1)
+        if edge_type is None or edge_type.numel() != n_edges:
+            return x.new_zeros((n_edges, GAT_NUM_EDGE_TYPES))
+        return F.one_hot(edge_type.long(), GAT_NUM_EDGE_TYPES).to(x.dtype)
+
+    @staticmethod
+    def _readout(
+        h: torch.Tensor,
+        batch: torch.Tensor,
+        edge_index: Optional[torch.Tensor] = None,
+        edge_type: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """Per graph: mean-pool || max-pool of node states || edge-type profile.
+
+        The edge-type profile (share of edges of each relation + whether the
+        relation occurs at all) is appended because an edge attribute inside
+        GATConv only re-weights attention; it cannot by itself tell the head
+        that a ``harmful_pattern`` edge exists.  That is exactly the
+        compositional evidence CHEM is about.
+        """
+        n_graphs = int(batch.max().item()) + 1 if batch.numel() else 1
+        profile = h.new_zeros((n_graphs, 2 * GAT_NUM_EDGE_TYPES))
+        if edge_index is not None and edge_type is not None and edge_type.numel() == edge_index.size(1) \
+                and edge_index.size(1) > 0:
+            onehot = F.one_hot(edge_type.long(), GAT_NUM_EDGE_TYPES).to(h.dtype)
+            counts = h.new_zeros((n_graphs, GAT_NUM_EDGE_TYPES)).index_add_(0, batch[edge_index[0]], onehot)
+            totals = counts.sum(dim=1, keepdim=True).clamp(min=1.0)
+            profile = torch.cat([counts / totals, (counts > 0).to(h.dtype)], dim=-1)
+        return torch.cat([global_mean_pool(h, batch), global_max_pool(h, batch), profile], dim=-1)
 
     def forward(
         self,
         x: torch.Tensor,
         edge_index: torch.Tensor,
         batch: Optional[torch.Tensor] = None,
+        edge_type: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """Classify a batch of Content Composition Graphs.
 
@@ -194,6 +242,10 @@ class CHEMGraphAttentionNetwork(nn.Module):
             Graph-assignment vector of shape ``[num_nodes]`` mapping each node
             to its graph in the batch.  When ``None`` all nodes are treated as
             belonging to a single graph.
+        edge_type : torch.Tensor, optional
+            Integer relation id per edge ``[num_edges]`` (``Data.edge_type``).
+            Lets attention distinguish e.g. ``harmful_pattern`` from
+            ``co_occurrence`` edges.
 
         Returns
         -------
@@ -206,15 +258,16 @@ class CHEMGraphAttentionNetwork(nn.Module):
             batch = x.new_zeros(x.size(0), dtype=torch.long)
 
         # --- Layer 1: attention + ELU non-linearity + dropout. --------------
-        h = self.gat1(x, edge_index)
+        edge_attr = self._edge_attr(x, edge_index, edge_type)
+        h = self.gat1(x, edge_index, edge_attr)
         h = F.elu(h)
         h = F.dropout(h, p=self.dropout, training=self.training)
 
         # --- Layer 2: attention down to class features. ---------------------
-        h = self.gat2(h, edge_index)
+        h = self.gat2(h, edge_index, edge_attr)
 
         # --- Readout: mean-pool nodes -> one vector per graph. --------------
-        pooled = self._readout(h, batch)
+        pooled = self._readout(h, batch, edge_index, edge_type)
 
         # --- Classification head + log-softmax. -----------------------------
         logits = self.classifier(pooled)
@@ -225,6 +278,7 @@ class CHEMGraphAttentionNetwork(nn.Module):
         x: torch.Tensor,
         edge_index: torch.Tensor,
         batch: Optional[torch.Tensor] = None,
+        edge_type: Optional[torch.Tensor] = None,
     ) -> Dict[str, Any]:
         """Run a forward pass and return the attention weights of both layers.
 
@@ -254,18 +308,19 @@ class CHEMGraphAttentionNetwork(nn.Module):
             batch = x.new_zeros(x.size(0), dtype=torch.long)
 
         # Layer 1 with attention returned.
+        edge_attr = self._edge_attr(x, edge_index, edge_type)
         h, (edge_index_1, alpha_1) = self.gat1(
-            x, edge_index, return_attention_weights=True
+            x, edge_index, edge_attr, return_attention_weights=True
         )
         h = F.elu(h)
         h = F.dropout(h, p=self.dropout, training=self.training)
 
         # Layer 2 with attention returned.
         h, (edge_index_2, alpha_2) = self.gat2(
-            h, edge_index, return_attention_weights=True
+            h, edge_index, edge_attr, return_attention_weights=True
         )
 
-        pooled = self._readout(h, batch)
+        pooled = self._readout(h, batch, edge_index, edge_type)
         logits = self.classifier(pooled)
         log_probs = F.log_softmax(logits, dim=-1)
 

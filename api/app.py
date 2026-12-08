@@ -68,6 +68,9 @@ class CHEMPipeline:
         self.audio_error: Optional[str] = None
         self.video_encoder = None
         self.crossmodal = None
+        self.gat = None
+        self._shap_cls = None
+        self._gnn_cls = None
 
         self.graph_builder = None
         self.harm_scorer = None
@@ -228,6 +231,7 @@ class CHEMPipeline:
 
             self._load_fusion()
             self._load_crossmodal()
+            self._load_gat()
 
             # ---------------------------------------------------------- #
             # Optional explainability
@@ -238,6 +242,7 @@ class CHEMPipeline:
             # is available for compatibility with the existing pipeline.
 
             gat = getattr(self.harm_scorer, "model", None)
+            self._shap_cls, self._gnn_cls = SHAPExplainer, GNNExplainerWrapper
 
             if SHAPExplainer is not None and gat is not None:
                 try:
@@ -282,6 +287,23 @@ class CHEMPipeline:
             )
 
             traceback.print_exc()
+
+    def _load_gat(self) -> None:
+        """Trained GAT checkpoint (``python -m model.train``); optional, never raises."""
+        self.gat = None
+        try:
+            from model.gat_scorer import GATScorer
+
+            self.gat = GATScorer()
+            print(
+                f"[CHEM][api] GAT loaded ({self.gat.path}, threshold {self.gat.threshold:.2f}, "
+                f"val AUC {self.gat.val_auc})."
+            )
+        except FileNotFoundError:
+            print("[CHEM][api] No trained GAT checkpoint; run `python -m model.train` to enable it.")
+        except Exception as exc:
+            print(f"[CHEM][api] GAT unavailable ({exc}); this usually means a checkpoint "
+                  "from before edge-type support: retrain with `python -m model.train`.")
 
     def _load_crossmodal(self) -> None:
         """Cross-modal pattern scorer on CLIP's shared space; never raises."""
@@ -681,6 +703,7 @@ class CHEMPipeline:
         )
 
         inference_mode = "deterministic_prototype"
+        learned: Dict[str, Any] = {}   # name -> (probability, own threshold)
 
         # Learned text+image fusion decides the verdict when a trained bundle is
         # loaded AND both a caption and an image were supplied (it was trained on
@@ -705,16 +728,38 @@ class CHEMPipeline:
                     self.image_encoder,
                     self.fusion.meta,
                 )
-                final_score = float(
-                    self.fusion.predict_proba(blocks)[0]
+                learned["fusion"] = (
+                    float(self.fusion.predict_proba(blocks)[0]),
+                    float(self.fusion.threshold),
                 )
-                threshold = float(self.fusion.threshold)
-                inference_mode = "learned_fusion"
             except Exception as exc:
                 print(
                     "[CHEM][api] Fusion inference failed; "
                     f"falling back to prototype: {exc}"
                 )
+
+        # Trained GAT over the composition graph (text+image graphs only).
+        gat_edges: List[Any] = []
+        if self.gat is not None and self.gat.applies_to(graph):
+            try:
+                pred = self.gat.predict(graph)
+                learned["gat"] = (pred["prob"], pred["threshold"])
+                gat_edges = pred["edge_attention"]
+                for edge, att in zip(graph.get("edges", []), gat_edges):
+                    edge["attention"] = att["attention"]
+            except Exception as exc:
+                warnings.append(f"GAT inference failed: {exc}")
+
+        if learned:
+            from model.decision import DECISION_POINT, combine
+
+            final_score = combine(learned, get_coefficient("gat_weight"))
+            threshold = DECISION_POINT
+            inference_mode = {
+                ("fusion",): "learned_fusion",
+                ("gat",): "learned_gat",
+                ("fusion", "gat"): "learned_ensemble",
+            }[tuple(sorted(learned))]
 
         # A fired cross-modal pattern is compositional evidence the fusion head
         # (trained on memes) never saw: it can raise, never lower, the verdict.
@@ -764,34 +809,44 @@ class CHEMPipeline:
                 f"combine as '{top['relation']}' (relation score {top['score']:.2f}). "
                 f"{top['description']} " + explanation
             )
-        elif inference_mode == "learned_fusion":
+        elif learned:
+            parts = ", ".join(
+                f"{name} {p:.2f} (threshold {t:.2f})" for name, (p, t) in sorted(learned.items())
+            )
             explanation = (
-                f"Verdict from the learned text+image fusion model "
-                f"(harmful probability {final_score:.2f}, decision threshold "
-                f"{threshold:.2f}). Pattern evidence is auxiliary: "
-                f"{explanation}"
+                f"Verdict from learned model(s): {parts}; combined score "
+                f"{final_score:.2f} against decision point {threshold:.2f}. "
+                f"Rule-based evidence is auxiliary: {explanation}"
             )
 
         # The prototype scorer already produces a deterministic
         # explanation. Learned explainability is optional and should
         # never prevent the demo from working.
 
-        if (
-            self.shap_explainer is not None
-            or self.gnn_explainer is not None
-        ):
+        # Explainers wrap the trained GAT per request so each graph's edge types
+        # reach the model (see model.gat_scorer.TypedGAT).
+        shap_exp, gnn_exp = self.shap_explainer, self.gnn_explainer
+        if self.gat is not None and self.gat.applies_to(graph):
+            try:
+                typed = self.gat.typed_model(graph)
+                shap_exp = self._shap_cls(typed) if self._shap_cls is not None else None
+                gnn_exp = self._gnn_cls(typed) if self._gnn_cls is not None else None
+            except Exception as exc:
+                warnings.append(f"Explainers unavailable: {exc}")
+
+        if shap_exp is not None or gnn_exp is not None:
 
             try:
 
                 shap_result = (
-                    self.shap_explainer.explain(graph)
-                    if self.shap_explainer
+                    shap_exp.explain(graph)
+                    if shap_exp
                     else {}
                 )
 
                 gnn_result = (
-                    self.gnn_explainer.explain(graph)
-                    if self.gnn_explainer
+                    gnn_exp.explain(graph)
+                    if gnn_exp
                     else {}
                 )
 
@@ -827,6 +882,20 @@ class CHEMPipeline:
                     "[CHEM][api] Explainability degraded: "
                     f"{exc}"
                 )
+
+        # When the learned models say SAFE but the rule-based scorer found
+        # object-level evidence (e.g. a weapon photo with a harmless caption),
+        # say so instead of silently contradicting the category bars.
+        review_recommended = bool(
+            verdict == "SAFE"
+            and prototype_score >= float(get_coefficient("final_harm_threshold"))
+        )
+        if review_recommended:
+            explanation = (
+                f"{explanation} Note: the rule-based scorer found object-level evidence "
+                f"(score {prototype_score * 100:.0f}/100) but the learned models found no "
+                f"harmful context, so the verdict is SAFE; manual review is suggested."
+            )
 
         # ==============================================================
         # RESPONSE
@@ -878,6 +947,16 @@ class CHEMPipeline:
                 "score": round(float(xm["score"]), 4),
                 "top": xm["top"],
                 "matches": xm["matches"][:3],
+            },
+
+            "review_recommended": review_recommended,
+
+            "signals": {
+                "learned": {
+                    k: {"probability": round(p, 4), "threshold": round(t, 4)}
+                    for k, (p, t) in learned.items()
+                },
+                "prototype_score": round(prototype_score, 4),
             },
 
             "inference_mode": inference_mode,

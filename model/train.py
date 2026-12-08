@@ -298,7 +298,7 @@ def _evaluate(model, loader, device) -> Dict[str, Any]:
     with torch.no_grad():
         for batch in loader:
             batch = batch.to(device)
-            log_probs = model(batch.x.float(), batch.edge_index, batch.batch)
+            log_probs = model(batch.x.float(), batch.edge_index, batch.batch, getattr(batch, "edge_type", None))
             target = batch.y.view(-1).long()
             total_loss += float(criterion(log_probs, target).item())
             n_batches += 1
@@ -343,7 +343,7 @@ def _train_one_epoch(model, loader, optimizer, criterion, device) -> float:
     for batch in loader:
         batch = batch.to(device)
         optimizer.zero_grad()
-        log_probs = model(batch.x.float(), batch.edge_index, batch.batch)
+        log_probs = model(batch.x.float(), batch.edge_index, batch.batch, getattr(batch, "edge_type", None))
         loss = criterion(log_probs, batch.y.view(-1).long())
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), _GRAD_CLIP)
