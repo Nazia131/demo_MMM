@@ -368,6 +368,8 @@ class AudioEncoder:
             "harm_score": float(harm_score),
             "transcript": transcript,
             "language": language,
+            "transcript_harm": float(transcript_harm),
+            "acoustic_harm": float(acoustic_harm),
             "acoustic_features": features,
             "warnings": warnings,
             "modality": self.modality,
