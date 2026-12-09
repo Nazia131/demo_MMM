@@ -1,759 +1,1565 @@
+
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>CHEM — Multimodal Policy Analyzer</title>
+
 <style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-
 :root{
-  --bg:       #0b0c0b;
-  --s1:       #111311;
-  --s2:       #161816;
-  --s3:       #1c1f1c;
-  --border:   #242724;
-  --border2:  #2e322e;
-  --green:    #00ff88;
-  --green2:   #00cc6a;
-  --amber:    #ffaa00;
-  --red:      #ff3b3b;
-  --blue:     #4da6ff;
-  --purple:   #b06aff;
-  --text:     #c8cec8;
-  --muted:    #5a635a;
-  --muted2:   #3a3f3a;
-  --label:    #7a877a;
-  --mono: 'Courier New',Courier,monospace;
-  --gap: 1px;
+  --page:#f8eeee;
+  --card:#fffdfc;
+  --ink:#302426;
+  --muted:#79696b;
+  --line:#eadcda;
+  --rose:#bd7d78;
+  --rose-dark:#9e625e;
+  --green:#477b58;
+  --blue:#536f91;
+  --shadow:0 8px 28px rgba(94,56,59,.07);
+  --radius:22px;
+  --font:Georgia,"Times New Roman",serif;
+  --ui:Inter,ui-sans-serif,system-ui,sans-serif;
 }
 
-html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:12px;line-height:1.5;overflow:hidden}
+*{box-sizing:border-box}
 
-/* ── LAYOUT ── */
-.shell{display:grid;grid-template-rows:auto auto 1fr auto;height:100vh}
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(232,190,188,.32),transparent 32%),
+    radial-gradient(ellipse at 95% 12%,rgba(222,211,229,.36),transparent 28%),
+    linear-gradient(135deg,var(--page),#fbf5f3 55%,#f7eeee);
+  color:var(--ink);
+  font-family:var(--ui);
+  font-size:14px;
+  line-height:1.5;
+}
 
-/* ── HEADER ── */
-header{
-  display:flex;align-items:center;gap:24px;
-  padding:0 20px;height:44px;
-  background:var(--s1);border-bottom:1px solid var(--border);
-  flex-shrink:0;
-}
-.brand{display:flex;align-items:center;gap:8px;color:var(--green);font-weight:700;font-size:11px;letter-spacing:.12em;white-space:nowrap}
-.brand-dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 6px var(--green)}
-.status-pill{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-left:auto}
-.status-dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
-.status-dot.online{background:var(--green);box-shadow:0 0 5px var(--green)}
-.status-dot.err{background:var(--red)}
-.hdr-btn{background:none;border:1px solid var(--border2);color:var(--label);font-family:var(--mono);font-size:10px;letter-spacing:.08em;padding:3px 10px;cursor:pointer;transition:border-color .15s,color .15s}
-.hdr-btn:hover{border-color:var(--green);color:var(--green)}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
 
-/* ── PIPELINE ── */
-.pipeline{
-  display:flex;align-items:center;
-  padding:0 20px;height:36px;
-  background:var(--s1);border-bottom:1px solid var(--border);
-  gap:0;overflow-x:auto;flex-shrink:0;
+.app{
+  width:min(1480px,calc(100% - 64px));
+  margin:0 auto;
+  padding:24px 0 42px;
 }
-.pipe-step{
-  display:flex;align-items:center;gap:6px;
-  font-size:10px;letter-spacing:.08em;color:var(--muted);
-  white-space:nowrap;padding:0 12px 0 4px;
-  cursor:default;user-select:none;
-}
-.pipe-step.active{color:var(--green)}
-.pipe-step.done{color:var(--green2)}
-.pipe-num{
-  width:16px;height:16px;border:1px solid currentColor;
-  display:flex;align-items:center;justify-content:center;
-  font-size:9px;flex-shrink:0;
-}
-.pipe-arrow{color:var(--muted2);font-size:10px;padding-right:4px}
 
-/* ── MAIN 3-COL ── */
-.cols{
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+  margin:0 8px 22px;
+}
+
+.brand{display:flex;align-items:center;gap:15px}
+
+.brand-mark{
+  width:52px;height:58px;
+  display:grid;place-items:center;
+  color:white;
+  background:linear-gradient(145deg,#d9a5a0,#b87570);
+  clip-path:polygon(50% 0,94% 14%,88% 67%,50% 100%,12% 67%,6% 14%);
+}
+
+.brand-mark svg{width:27px;height:27px}
+
+.brand h1{
+  font:700 clamp(22px,2.5vw,32px)/1.1 var(--font);
+  margin:0;
+}
+
+.brand h1 span{font-weight:400;color:#725c5e}
+
+.brand p{
+  margin:5px 0 0;
+  color:var(--muted);
+  font:16px var(--font);
+}
+
+.status-pill{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:10px 16px;
+  border:1px solid #e4d8d5;
+  border-radius:999px;
+  background:rgba(255,255,255,.72);
+  color:#52624f;
+  font-size:13px;
+}
+
+.status-dot{
+  width:9px;height:9px;
+  border-radius:50%;
+  background:#b7a9a7;
+}
+
+.status-dot.online{
+  background:#3f9255;
+  box-shadow:0 0 0 4px rgba(63,146,85,.12);
+}
+
+.status-dot.err{
+  background:#c55d5d;
+}
+
+.panel{
+  background:rgba(255,253,252,.88);
+  border:1px solid rgba(226,207,204,.95);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:24px;
+  margin-bottom:20px;
+}
+
+.panel-heading{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-bottom:20px;
+}
+
+.heading-icon{
+  width:48px;height:48px;
+  display:grid;place-items:center;
+  flex:none;
+  border-radius:50%;
+  color:var(--rose-dark);
+  background:linear-gradient(145deg,#f8e8e6,#f1dcd9);
+}
+
+.heading-icon svg{width:24px;height:24px}
+
+.panel-heading h2{
+  font:700 25px/1.15 var(--font);
+  margin:0;
+}
+
+.panel-heading p{
+  font:16px var(--font);
+  color:var(--muted);
+  margin:4px 0 0;
+}
+
+.upload-grid{
   display:grid;
-  grid-template-columns:280px 1fr 240px;
-  gap:var(--gap);
-  background:var(--border);
+  grid-template-columns:minmax(280px,1.55fr) repeat(3,minmax(145px,.68fr));
+  gap:14px;
+}
+
+.upload-card{
+  border:1px solid var(--line);
+  border-radius:17px;
+  padding:16px;
+  background:#fcf8f7;
+  min-width:0;
+  position:relative;
+}
+
+.image-card{background:#f0f3eb}
+.audio-card{background:#eef2f9}
+.video-card{background:#f8edef}
+
+.upload-title{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font:700 19px var(--font);
+  margin-bottom:12px;
+}
+
+.upload-title svg{width:24px;height:24px;color:var(--rose-dark)}
+
+.image-card .upload-title svg{color:#607966}
+.audio-card .upload-title svg{color:#617b9b}
+.video-card .upload-title svg{color:#a9656c}
+
+textarea#txt{
+  display:block;
+  width:100%;
+  height:112px;
+  resize:vertical;
+  padding:12px 13px;
+  border:1px solid #e5d8d6;
+  border-radius:13px;
+  background:rgba(255,255,255,.76);
+  color:var(--ink);
+  outline:none;
+  font:15px/1.5 var(--ui);
+}
+
+textarea#txt:focus{
+  border-color:#c58b86;
+  box-shadow:0 0 0 3px rgba(197,139,134,.13);
+}
+
+.char-count{
+  text-align:right;
+  color:var(--muted);
+  font-size:12px;
+  margin-top:5px;
+}
+
+.file-drop{
+  height:112px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  border:1px dashed #d9c8c5;
+  border-radius:13px;
+  background:rgba(255,255,255,.55);
+  color:var(--muted);
+  text-align:center;
+  padding:10px;
+  cursor:pointer;
+}
+
+.file-drop strong{font:700 14px var(--font);color:#604e50}
+.file-drop small{font-size:11px}
+
+.file-drop input{
+  position:absolute;
+  width:1px;height:1px;
+  opacity:0;
+  pointer-events:none;
+}
+
+.file-icon{width:27px;height:27px;color:var(--rose-dark)}
+
+.file-name{
+  font-size:11px;
+  color:#8b5f5d;
   overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  max-width:100%;
+  margin-top:7px;
 }
-.col{background:var(--bg);overflow-y:auto;display:flex;flex-direction:column}
-.col::-webkit-scrollbar{width:3px}
-.col::-webkit-scrollbar-track{background:var(--bg)}
-.col::-webkit-scrollbar-thumb{background:var(--border2)}
 
-/* ── SECTION HEADERS ── */
-.sec-hdr{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:8px 14px;font-size:10px;letter-spacing:.1em;
-  color:var(--label);border-bottom:1px solid var(--border);
-  background:var(--s1);flex-shrink:0;
+.img-preview{
+  display:none;
+  width:100%;
+  height:104px;
+  object-fit:cover;
+  border-radius:11px;
+  margin-top:9px;
 }
-.sec-hdr .tag{color:var(--text);font-size:10px}
-.sec-tri{color:var(--green);margin-right:6px}
 
-/* ── LEFT COL ── */
-.input-block{padding:12px 14px;border-bottom:1px solid var(--border)}
-.input-label{font-size:10px;color:var(--label);letter-spacing:.08em;margin-bottom:6px;display:flex;align-items:center;gap:5px}
-.input-label .marker{color:var(--green)}
-textarea{
-  width:100%;background:var(--s2);border:1px solid var(--border2);
-  color:var(--text);font-family:var(--mono);font-size:11px;
-  padding:8px;resize:vertical;min-height:72px;outline:none;
-  transition:border-color .15s;
+.upload-actions{
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:16px;
 }
-textarea:focus{border-color:var(--green)}
-.char-count{text-align:right;font-size:10px;color:var(--muted);margin-top:4px}
 
-.upload-btn{
-  display:flex;align-items:center;justify-content:space-between;
-  width:100%;background:var(--s2);border:1px solid var(--border2);
-  color:var(--label);font-family:var(--mono);font-size:11px;
-  padding:7px 10px;cursor:pointer;transition:border-color .15s,color .15s;
-  position:relative;overflow:hidden;
+.btn{
+  border:1px solid transparent;
+  border-radius:13px;
+  padding:11px 18px;
+  font-weight:650;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
 }
-.upload-btn:hover{border-color:var(--green);color:var(--green)}
-.upload-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.upload-btn .fn{font-size:10px;color:var(--green2);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.upload-sub{margin-top:6px}
-.rec-btn{
-  display:flex;align-items:center;gap:6px;margin-top:6px;
-  background:var(--s2);border:1px solid var(--border2);
-  color:var(--muted);font-family:var(--mono);font-size:11px;
-  padding:6px 10px;cursor:pointer;transition:border-color .15s,color .15s;width:100%;
+
+.btn svg{width:18px;height:18px}
+
+.btn-secondary{
+  background:#fffaf9;
+  border-color:#cdbab7;
+  color:#8d5e5d;
 }
-.rec-btn:hover{border-color:var(--amber);color:var(--amber)}
-.rec-dot{width:6px;height:6px;border-radius:50%;background:var(--red)}
-.coming{color:var(--muted2);font-size:11px;padding:7px 10px;border:1px solid var(--muted2);display:flex;align-items:center;justify-content:space-between}
 
-.policies-block{padding:12px 14px;flex:1}
-.policy-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-.policy-item{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text);cursor:pointer}
-.policy-item input[type=checkbox]{accent-color:var(--green);width:12px;height:12px;cursor:pointer}
-.policy-item.dim{color:var(--muted)}
-
-.img-preview{width:100%;max-height:120px;object-fit:contain;display:none;margin-top:8px;border:1px solid var(--border2)}
-
-/* ── MIDDLE COL ── */
-.gauge-wrap{padding:16px 14px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:10px}
-.gauge-label{font-size:10px;letter-spacing:.1em;color:var(--label)}
-canvas#gauge{display:block}
-.gauge-status{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.gauge-status .gsdot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
-
-.cats-block{padding:12px 14px;border-bottom:1px solid var(--border)}
-.cat-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11px}
-.cat-name{width:72px;color:var(--label);flex-shrink:0}
-.cat-bar-bg{flex:1;height:6px;background:var(--s3)}
-.cat-bar-fill{height:100%;width:0%;transition:width .6s ease;background:var(--green)}
-.cat-val{width:24px;text-align:right;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
-
-.graph-block{padding:12px 14px;border-bottom:1px solid var(--border);flex:1;display:flex;flex-direction:column}
-canvas#graph{background:var(--s1);border:1px solid var(--border);flex:1;min-height:140px;width:100%}
-.graph-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:8px;color:var(--muted);font-size:10px;letter-spacing:.08em;min-height:140px;border:1px solid var(--border);background:var(--s1)}
-.graph-empty svg{opacity:.3}
-.legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
-.leg-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted)}
-.leg-line{width:18px;height:2px}
-
-.evidence-block{padding:12px 14px}
-.evidence-row{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:7px 8px;border:1px solid var(--border);margin-bottom:4px;
-  font-size:11px;cursor:pointer;transition:border-color .15s;background:var(--s1);
+.btn-primary{
+  background:linear-gradient(135deg,#c98b82,#b96f66);
+  color:white;
+  box-shadow:0 5px 12px rgba(177,104,96,.18);
+  min-width:205px;
 }
-.evidence-row:hover{border-color:var(--green2)}
-.evidence-row.active{border-color:var(--green);background:var(--s2)}
-.ev-left{display:flex;align-items:center;gap:8px}
-.ev-badge{width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--green);border:1px solid var(--green);flex-shrink:0}
-.ev-score{font-size:10px;color:var(--muted)}
-.ev-arrow{color:var(--muted2);font-size:10px}
-.ev-row-special{border-color:var(--green2);background:rgba(0,255,136,.04)}
-.ev-dot-green{color:var(--green);margin-right:4px}
 
-/* ── RIGHT COL ── */
-.right-block{padding:12px 14px;border-bottom:1px solid var(--border)}
-.r-label{font-size:10px;letter-spacing:.1em;color:var(--label);margin-bottom:6px}
-.r-val{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
-.r-val.big{font-size:22px;font-weight:700;color:var(--text)}
-.r-val.harmful{color:var(--red)}
-.r-val.safe{color:var(--green)}
-.r-val.review{color:var(--amber)}
-.r-dash{color:var(--muted2)}
-.r-sub{font-size:10px;color:var(--muted);margin-top:2px}
+.btn-primary:disabled{opacity:.55;cursor:not-allowed}
 
-.policy-triggered-list{display:flex;flex-direction:column;gap:4px;margin-top:4px}
-.ptag{font-size:10px;padding:2px 6px;border:1px solid var(--border2);color:var(--label);display:inline-block}
-.ptag.active{border-color:var(--red);color:var(--red);background:rgba(255,59,59,.06)}
-
-.explanation-block{padding:12px 14px;flex:1}
-.expl-text{font-size:11px;color:var(--muted);line-height:1.7}
-
-/* ── BOTTOM BAR ── */
-.bottom-bar{
-  display:grid;grid-template-columns:280px 1fr 240px;
-  gap:var(--gap);background:var(--border);
-  border-top:1px solid var(--border);flex-shrink:0;
+.spin{
+  display:none;
+  width:16px;height:16px;
+  border:2px solid rgba(255,255,255,.4);
+  border-top-color:white;
+  border-radius:50%;
+  animation:spin .7s linear infinite;
 }
-.bar-left,.bar-mid,.bar-right{background:var(--s1);padding:10px 14px;display:flex;align-items:center;gap:8px}
-.bar-mid{justify-content:center}
-.bar-right{justify-content:flex-end;gap:8px}
 
-.btn-analyze{
-  flex:1;background:transparent;border:1px solid var(--green);
-  color:var(--green);font-family:var(--mono);font-size:12px;
-  letter-spacing:.1em;padding:9px;cursor:pointer;
-  transition:background .15s,color .15s;
-}
-.btn-analyze:hover{background:var(--green);color:var(--bg)}
-.btn-analyze:disabled{opacity:.4;cursor:not-allowed}
-
-.btn-verdict{
-  background:transparent;font-family:var(--mono);font-size:11px;
-  letter-spacing:.08em;padding:7px 14px;cursor:pointer;
-  transition:background .15s,color .15s;border:1px solid;
-}
-.btn-allow {border-color:var(--green); color:var(--green)}
-.btn-allow:hover{background:var(--green);color:var(--bg)}
-.btn-review{border-color:var(--amber);color:var(--amber)}
-.btn-review:hover{background:var(--amber);color:var(--bg)}
-.btn-block {border-color:var(--red);  color:var(--red)}
-.btn-block:hover{background:var(--red);color:#fff}
-
-.spinner{display:none;width:14px;height:14px;border:2px solid rgba(0,255,136,.2);border-top-color:var(--green);border-radius:50%;animation:spin .6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* scrollbar for middle col */
-.mid-inner{display:flex;flex-direction:column;overflow-y:auto;height:100%}
-.mid-inner::-webkit-scrollbar{width:3px}
-.mid-inner::-webkit-scrollbar-thumb{background:var(--border2)}
+.bar-status{
+  margin-right:auto;
+  color:var(--muted);
+  font-size:12px;
+}
+
+.progress-track{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:12px;
+  overflow-x:auto;
+}
+
+.pipe-step{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+  color:#b5a6a5;
+  font-size:11px;
+  padding:4px 7px;
+  border-radius:20px;
+}
+
+.pipe-num{
+  width:19px;height:19px;
+  border:1px solid currentColor;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:10px;
+}
+
+.pipe-step.active,.pipe-step.done{
+  color:#9c625e;
+  background:#f8eae8;
+}
+
+.pipe-arrow{color:#d1c2c0}
+
+.results-panel{padding-bottom:26px}
+
+.summary-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin-bottom:18px;
+}
+
+.summary-card{
+  display:flex;
+  align-items:center;
+  gap:16px;
+  border-radius:17px;
+  padding:17px 20px;
+  min-height:100px;
+}
+
+.verdict-card{background:linear-gradient(110deg,#edf4eb,#e9eee7)}
+.policy-card{background:linear-gradient(110deg,#edf2fa,#e6ebf5)}
+
+.summary-icon{
+  width:58px;height:58px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:rgba(255,255,255,.58);
+  flex:none;
+}
+
+.summary-icon svg{width:34px;height:34px}
+.verdict-card .summary-icon{color:#4d8059}
+.policy-card .summary-icon{color:#617c9d}
+
+.summary-card h3{font:700 23px var(--font);margin:0}
+.summary-card p{font:16px var(--font);margin:4px 0 0;color:#63585a}
+
+.verdict-text.safe{color:#36764a}
+.verdict-text.harmful{color:#b34f50}
+.verdict-text.review{color:#a17b3e}
+.policy-text{color:#506a8a}
+
+.score-inline{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin-left:auto;
+  padding:4px 9px;
+  border-radius:99px;
+  background:rgba(255,255,255,.65);
+  font:600 12px var(--ui);
+  color:#52624f;
+  white-space:nowrap;
+}
+
+.results-grid{
+  display:grid;
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+  gap:16px;
+}
+
+.result-card{
+  border:1px solid var(--line);
+  border-radius:17px;
+  background:#fffdfc;
+  padding:17px 19px;
+  min-width:0;
+}
+
+.result-title{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  margin-bottom:13px;
+}
+
+.result-title svg{
+  width:25px;height:25px;
+  color:#a66f6b;
+  flex:none;
+}
+
+.result-title h3{font:700 20px var(--font);margin:0}
+.result-title p{font:13px var(--font);color:var(--muted);margin:3px 0 0}
+
+/* RISK BY CATEGORY */
+
+.category-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.cat-row{
+  display:grid;
+  grid-template-columns:minmax(100px,.9fr) minmax(60px,1fr) 44px;
+  align-items:center;
+  gap:12px;
+}
+
+.cat-name{
+  font:600 14px var(--font);
+  color:#403538;
+}
+
+.cat-bar-bg{
+  height:10px;
+  border-radius:99px;
+  background:#eee6e5;
+  overflow:hidden;
+}
+
+.cat-bar-fill{
+  height:100%;
+  width:0;
+  border-radius:99px;
+  background:#bd7d78;
+  transition:width .5s ease;
+}
+
+.cat-val{
+  text-align:right;
+  font:600 13px var(--font);
+  color:#514447;
+}
+
+/* NEW CONTENT COMPOSITION GRAPH */
+
+.graph-card{min-height:300px}
+
+.graph-wrap{
+  height:240px;
+  width:100%;
+  position:relative;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+canvas#graph{
+  display:none;
+  width:100%;
+  height:240px;
+}
+
+.graph-empty{
+  height:100%;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:9px;
+  color:#a38f91;
+  font-size:12px;
+  background:linear-gradient(180deg,#fffdfc,#fcf7f6);
+  border-radius:12px;
+}
+
+.lower-grid{
+  display:grid;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  gap:16px;
+  margin-top:16px;
+}
+
+.evidence-list{display:flex;flex-direction:column;gap:7px}
+
+.evidence-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:9px 12px;
+  border-radius:11px;
+  background:#f8eeee;
+  color:#493d40;
+  font:14px var(--font);
+  border:1px solid transparent;
+}
+
+.evidence-row:nth-child(2){background:#edf3e9}
+.evidence-row:nth-child(3){background:#edf1f8}
+.evidence-row:nth-child(4){background:#f1edf5}
+
+.ev-left{display:flex;align-items:center;gap:10px}
+.ev-badge{width:22px;height:22px;display:grid;place-items:center;color:#946461}
+.ev-badge svg{width:20px;height:20px}
+.ev-score{font-weight:700;font-variant-numeric:tabular-nums}
+.evidence-row.active{border-color:#d9b9b5}
+
+.explanation-text{
+  font:16px/1.55 var(--font);
+  color:#4b4142;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.evidence-note{
+  display:flex;
+  gap:12px;
+  align-items:flex-start;
+  background:#fbf0ee;
+  border-radius:13px;
+  padding:13px 14px;
+  margin-top:15px;
+}
+
+.evidence-note svg{width:25px;height:25px;color:#66856b;flex:none}
+.evidence-note h4{font:700 16px var(--font);margin:0 0 3px}
+.evidence-note p{
+  font:13px/1.45 var(--font);
+  color:#746466;
+  margin:0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.extra-block{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px 15px;
+  margin-top:14px;
+  background:#fffaf9;
+}
+
+.extra-block[hidden]{display:none}
+.extra-label{font:700 13px var(--ui);color:#936a68;margin-bottom:6px}
+.extra-text{font:13px/1.5 var(--ui);color:#55484a;white-space:pre-wrap}
+
+.operator-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  margin-top:18px;
+  padding-top:14px;
+  border-top:1px solid #eee2e0;
+}
+
+.operator-label{margin-right:auto;color:var(--muted);font-size:12px}
+
+.verdict-btn{
+  padding:8px 15px;
+  border-radius:10px;
+  background:white;
+  border:1px solid #d9cecc;
+  font-size:12px;
+  font-weight:700;
+  color:#6f6061;
+}
+
+.verdict-btn.allow{color:#477b58;border-color:#b9d0bc}
+.verdict-btn.review{color:#9a7841;border-color:#e4d2a9}
+.verdict-btn.block{color:#b64f51;border-color:#e2baba}
+
+.footer-note{text-align:center;color:#a18f91;font-size:11px;padding:2px 0 0}
+
+@media(max-width:1000px){
+  .app{width:min(100% - 36px,850px)}
+  .upload-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .text-card{grid-column:1/-1}
+  .results-grid,.lower-grid{grid-template-columns:1fr 1fr}
+}
+
+@media(max-width:700px){
+  .app{width:calc(100% - 24px);padding-top:15px}
+  .topbar{align-items:flex-start;margin:0 2px 16px}
+  .brand{gap:10px}
+  .brand-mark{width:42px;height:48px}
+  .brand h1{font-size:21px}
+  .brand p{font-size:13px}
+  .status-pill{padding:8px 10px;font-size:11px}
+  .panel{padding:17px 14px;border-radius:18px;margin-bottom:14px}
+  .panel-heading{gap:10px;margin-bottom:15px}
+  .heading-icon{width:42px;height:42px}
+  .panel-heading h2{font-size:22px}
+  .panel-heading p{font-size:14px}
+  .upload-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .text-card{grid-column:1/-1}
+  .upload-card{padding:12px}
+  .upload-title{font-size:17px;margin-bottom:9px}
+  .file-drop{height:100px}
+  .summary-grid,.results-grid,.lower-grid{grid-template-columns:1fr}
+  .summary-card{min-height:88px;padding:14px}
+  .summary-card h3{font-size:20px}
+  .summary-card p{font-size:14px}
+  .result-card{padding:15px}
+  .upload-actions{justify-content:stretch}
+  .upload-actions .btn{flex:1}
+  .bar-status{width:100%;order:3}
+}
+
+@media(max-width:420px){
+  .topbar{flex-direction:column;gap:10px}
+  .status-pill{align-self:flex-end}
+  .upload-grid{grid-template-columns:1fr 1fr}
+  .cat-row{grid-template-columns:92px minmax(50px,1fr) 38px;gap:8px}
+  .cat-name{font-size:12px}
+  .operator-label{width:100%}
+  .btn-primary{min-width:0}
+}
 </style>
 </head>
-<body>
-<div class="shell">
 
-<!-- HEADER -->
-<header>
+<body>
+<div class="app">
+
+<header class="topbar">
   <div class="brand">
-    <div class="brand-dot"></div>
-    MULTIMODAL POLICY ANALYZER
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <path d="M19.5 4.5C12 4.5 6 7.7 6 13.2c0 3.1 2.2 5.3 5.2 5.3 5.3 0 8.3-6.5 8.3-14Z"/>
+        <path d="M4 21c2.4-5.1 5.7-8.3 10.3-10.8"/>
+      </svg>
+    </div>
+    <div>
+      <h1>CHEM <span>— Multimodal Policy Analyzer</span></h1>
+      <p>AI-powered moderation for text, images, audio and video</p>
+    </div>
   </div>
+
   <div class="status-pill">
-    <div class="status-dot" id="sdot"></div>
-    <span id="stxt">offline — start app.py</span>
+    <span class="status-dot" id="sdot"></span>
+    <span id="stxt">Checking model status…</span>
   </div>
-  <button class="hdr-btn">History</button>
-  <button class="hdr-btn">Settings</button>
 </header>
 
-<!-- PIPELINE -->
-<div class="pipeline">
-  <div class="pipe-step active" id="ps1"><div class="pipe-num">1</div>Input</div>
-  <div class="pipe-arrow">——</div>
-  <div class="pipe-step" id="ps2"><div class="pipe-num">2</div>Decompose</div>
-  <div class="pipe-arrow">——</div>
-  <div class="pipe-step" id="ps3"><div class="pipe-num">3</div>Build Graph</div>
-  <div class="pipe-arrow">——</div>
-  <div class="pipe-step" id="ps4"><div class="pipe-num">4</div>Match</div>
-  <div class="pipe-arrow">——</div>
-  <div class="pipe-step" id="ps5"><div class="pipe-num">5</div>Score</div>
-  <div class="pipe-arrow">——</div>
-  <div class="pipe-step" id="ps6"><div class="pipe-num">6</div>Explain</div>
-</div>
+<section class="panel">
 
-<!-- MAIN -->
-<div class="cols">
-
-  <!-- LEFT: INPUTS -->
-  <div class="col">
-    <div class="sec-hdr">
-      <span><span class="sec-tri">►</span>INPUTS</span>
-      <span class="tag">4 modalities</span>
-    </div>
-
-    <!-- Text -->
-    <div class="input-block">
-      <div class="input-label"><span class="marker">►</span>Text</div>
-      <textarea id="txt" placeholder="Enter text, caption or speech…" oninput="document.getElementById('cc').textContent=this.value.length+' chars'"></textarea>
-      <div class="char-count" id="cc">0 chars</div>
-    </div>
-
-    <!-- Image -->
-    <div class="input-block">
-      <div class="input-label"><span class="marker">►</span>Image</div>
-      <label class="upload-btn">
-        <span>[ Upload ]</span><span>▸</span>
-        <input type="file" id="img-file" accept="image/*" onchange="onFile(this,'img-name','img-preview')"/>
-      </label>
-      <div class="fn" id="img-name"></div>
-      <img id="img-preview" class="img-preview" alt=""/>
-    </div>
-
-    <!-- Audio -->
-    <div class="input-block">
-      <div class="input-label"><span class="marker">►</span>Audio</div>
-      <label class="upload-btn">
-        <span>[ Upload ]</span><span>▸</span>
-        <input type="file" id="aud-file" accept="audio/*" onchange="onFile(this,'aud-name',null)"/>
-      </label>
-      <div class="fn" id="aud-name"></div>
-      <button class="rec-btn" onclick="alert('Recording not supported in this build.')">
-        <div class="rec-dot"></div>[ Record ]
-      </button>
-    </div>
-
-    <!-- Video -->
-    <div class="input-block">
-      <div class="input-label"><span class="marker">►</span>Video</div>
-      <div class="coming"><span>[ Coming soon ]</span><span style="color:var(--muted2)">—</span></div>
-    </div>
-
-    <!-- Policies -->
-    <div class="policies-block">
-      <div class="sec-hdr" style="margin:0 -14px 8px;padding:6px 14px">POLICIES</div>
-      <div class="policy-list" id="policy-list"></div>
+  <div class="panel-heading">
+    <div class="heading-icon">↑</div>
+    <div>
+      <h2>Submit Content</h2>
+      <p>Provide one or more types of content for analysis.</p>
     </div>
   </div>
 
-  <!-- MIDDLE: ANALYSIS -->
-  <div class="col">
-    <div class="mid-inner">
+  <div class="upload-grid">
 
-      <!-- Gauge -->
-      <div class="gauge-wrap">
-        <div class="gauge-label">► HARM SCORE</div>
-        <canvas id="gauge" width="160" height="100"></canvas>
-        <div class="gauge-status">
-          <div class="gsdot" id="gsdot"></div>
-          <span id="gstxt">AWAITING INPUT</span>
+    <div class="upload-card text-card">
+      <div class="upload-title">▤ Text</div>
+      <textarea id="txt" maxlength="2000"
+        placeholder="Enter text, caption or transcript…"
+        oninput="document.getElementById('cc').textContent=this.value.length+' / 2000'"></textarea>
+      <div class="char-count" id="cc">0 / 2000</div>
+    </div>
+
+    <div class="upload-card image-card">
+      <div class="upload-title">▧ Image</div>
+      <label class="file-drop" for="img-file">
+        <strong>Choose image</strong>
+        <small>PNG, JPG, WEBP</small>
+        <input type="file" id="img-file" accept="image/*"
+          onchange="onFile(this,'img-name','img-preview')"/>
+      </label>
+      <div class="file-name" id="img-name"></div>
+      <img id="img-preview" class="img-preview" alt="Selected image preview"/>
+    </div>
+
+    <div class="upload-card audio-card">
+      <div class="upload-title">♫ Audio</div>
+      <label class="file-drop" for="aud-file">
+        <strong>Choose audio</strong>
+        <small>MP3, WAV, M4A</small>
+        <input type="file" id="aud-file" accept="audio/*"
+          onchange="onFile(this,'aud-name',null)"/>
+      </label>
+      <div class="file-name" id="aud-name"></div>
+    </div>
+
+    <div class="upload-card video-card">
+      <div class="upload-title">▷ Video</div>
+      <div class="file-drop" style="cursor:default">
+        <strong>Coming soon</strong>
+        <small>Video analysis not enabled</small>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="upload-actions">
+    <span class="bar-status" id="bar-status">Ready for analysis</span>
+
+    <button class="btn btn-secondary" onclick="clearAll()">
+      Clear All
+    </button>
+
+    <button class="btn btn-primary" id="analyze-btn" onclick="runAnalysis()">
+      <span class="spin" id="spin"></span>
+      <span id="analyze-icon">▷</span>
+      Analyze Content
+    </button>
+  </div>
+
+  <div class="progress-track">
+    <div class="pipe-step active" id="ps1"><span class="pipe-num">1</span>Input</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps2"><span class="pipe-num">2</span>Decompose</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps3"><span class="pipe-num">3</span>Build Graph</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps4"><span class="pipe-num">4</span>Match</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps5"><span class="pipe-num">5</span>Score</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps6"><span class="pipe-num">6</span>Explain</div>
+  </div>
+
+</section>
+
+<section class="panel results-panel">
+
+  <div class="panel-heading">
+    <div class="heading-icon">▥</div>
+    <div>
+      <h2>Analysis Result</h2>
+      <p>Automated moderation outcome with category analysis and explanation.</p>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+
+    <div class="summary-card verdict-card">
+      <div class="summary-icon">✓</div>
+      <div>
+        <h3>Verdict: <span class="verdict-text" id="r-verdict">AWAITING</span></h3>
+        <p id="r-verdict-sub">Submit content to receive a moderation decision.</p>
+      </div>
+      <span class="score-inline" id="r-score">— / 100</span>
+    </div>
+
+    <div class="summary-card policy-card">
+      <div class="summary-icon">▤</div>
+      <div>
+        <h3>Policy Status: <span class="policy-text" id="r-status">PENDING</span></h3>
+        <p id="r-status-sub">Content has not been evaluated yet.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="results-grid">
+
+    <div class="result-card">
+      <div class="result-title">
+        <span>▤</span>
+        <div><h3>Risk by Category</h3></div>
+      </div>
+      <div id="cats" class="category-list"></div>
+    </div>
+
+    <div class="result-card graph-card">
+      <div class="result-title">
+        <span>♧</span>
+        <div>
+          <h3>Content Composition Graph</h3>
+          <p>Detected entities and their relationships across modalities.</p>
         </div>
       </div>
 
-      <!-- Risk by category -->
-      <div class="cats-block">
-        <div class="sec-hdr" style="margin:0 -14px 10px;padding:6px 14px">► RISK BY CATEGORY</div>
-        <div id="cats"></div>
-      </div>
-
-      <!-- CCG -->
-      <div class="graph-block">
-        <div class="sec-hdr" style="margin:0 -14px 10px;padding:6px 14px">CONTENT COMPOSITION GRAPH</div>
+      <div class="graph-wrap">
         <div class="graph-empty" id="graph-empty">
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-            <circle cx="8" cy="16" r="4" stroke="#5a635a" stroke-width="1.5"/>
-            <circle cx="24" cy="8" r="4" stroke="#5a635a" stroke-width="1.5"/>
-            <circle cx="24" cy="24" r="4" stroke="#5a635a" stroke-width="1.5"/>
-            <line x1="12" y1="14" x2="20" y2="10" stroke="#5a635a" stroke-width="1"/>
-            <line x1="12" y1="18" x2="20" y2="22" stroke="#5a635a" stroke-width="1"/>
-          </svg>
           GRAPH RENDERS AFTER ANALYSIS
         </div>
-        <canvas id="graph" style="display:none"></canvas>
-        <div class="legend">
-          <div class="leg-item"><div class="leg-line" style="background:var(--green)"></div>co-occur</div>
-          <div class="leg-item"><div class="leg-line" style="background:var(--blue)"></div>semantic</div>
-          <div class="leg-item"><div class="leg-line" style="background:var(--amber)"></div>temporal</div>
-          <div class="leg-item"><div class="leg-line" style="background:var(--red)"></div>harmful</div>
+        <canvas id="graph"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="lower-grid">
+
+    <div class="result-card">
+      <div class="result-title">
+        <span>⬡</span>
+        <div>
+          <h3>Modality Evidence</h3>
+          <p>Model scores from each available modality.</p>
         </div>
       </div>
 
-      <!-- Multimodal evidence -->
-      <div class="evidence-block">
-        <div class="sec-hdr" style="margin:0 -14px 10px;padding:6px 14px">► MULTIMODAL EVIDENCE</div>
-        <div id="ev-text" class="evidence-row"><div class="ev-left"><div class="ev-badge">T</div>Text encoder</div><div style="display:flex;align-items:center;gap:8px"><span class="ev-score" id="ev-text-score">—</span><span class="ev-arrow">——</span></div></div>
-        <div id="ev-image" class="evidence-row"><div class="ev-left"><div class="ev-badge">I</div>Image encoder</div><div style="display:flex;align-items:center;gap:8px"><span class="ev-score" id="ev-image-score">—</span><span class="ev-arrow">——</span></div></div>
-        <div id="ev-audio" class="evidence-row"><div class="ev-left"><div class="ev-badge">A</div>Audio encoder</div><div style="display:flex;align-items:center;gap:8px"><span class="ev-score" id="ev-audio-score">—</span><span class="ev-arrow">——</span></div></div>
-        <div class="evidence-row ev-row-special">
-          <div class="ev-left"><span class="ev-dot-green">◆</span>Compositional harm score</div>
-          <div class="ev-arrow">——</div>
+      <div class="evidence-list">
+
+        <div id="ev-text" class="evidence-row">
+          <div class="ev-left">▤ Text Encoder</div>
+          <span class="ev-score" id="ev-text-score">—</span>
+        </div>
+
+        <div id="ev-image" class="evidence-row">
+          <div class="ev-left">▧ Image Encoder</div>
+          <span class="ev-score" id="ev-image-score">—</span>
+        </div>
+
+        <div id="ev-audio" class="evidence-row">
+          <div class="ev-left">♫ Audio Encoder</div>
+          <span class="ev-score" id="ev-audio-score">—</span>
+        </div>
+
+        <div id="ev-video" class="evidence-row">
+          <div class="ev-left">▷ Video Encoder</div>
+          <span class="ev-score">—</span>
+        </div>
+
+      </div>
+
+      <div class="extra-block" style="margin-top:13px">
+        <div class="extra-label">Evidence summary</div>
+        <div class="extra-text" id="r-evidence">Awaiting analysis…</div>
+      </div>
+    </div>
+
+    <div class="result-card">
+
+      <div class="result-title">
+        <span>▤</span>
+        <div><h3>Explanation</h3></div>
+      </div>
+
+      <div class="explanation-text" id="r-expl">Awaiting analysis…</div>
+
+      <div class="evidence-note">
+        <div>
+          <h4>Policy Evidence</h4>
+          <p id="r-policy-evidence">
+            Policy-triggering elements and contextual evidence will appear here after analysis.
+          </p>
         </div>
       </div>
 
+      <div class="extra-block" id="blk-ocr" hidden>
+        <div class="extra-label">Text read from image (OCR)</div>
+        <div class="extra-text" id="r-ocr"></div>
+      </div>
+
+      <div class="extra-block" id="blk-transcript" hidden>
+        <div class="extra-label">Audio transcript</div>
+        <div class="extra-text" id="r-transcript"></div>
+      </div>
+
+      <div class="extra-block" id="blk-warn" hidden>
+        <div class="extra-label">Warnings</div>
+        <div class="extra-text" id="r-warn"></div>
+      </div>
+
     </div>
+
   </div>
 
-  <!-- RIGHT: RESULTS -->
-  <div class="col">
-    <div class="sec-hdr">
-      <span><span class="sec-tri">►</span>RESULTS</span>
-    </div>
-
-    <div class="right-block">
-      <div class="r-label">OVERALL RISK</div>
-      <div class="r-val big" id="r-score"><span class="r-dash">—</span> <span style="font-size:13px;color:var(--muted)">/ 100</span></div>
-      <div class="r-sub" id="r-verdict">—</div>
-    </div>
-
-    <div class="right-block">
-      <div class="r-label">POLICY STATUS</div>
-      <div class="r-val" id="r-status"><span class="r-dash">—</span></div>
-    </div>
-
-    <div class="right-block">
-      <div class="r-label">POLICIES TRIGGERED</div>
-      <div class="policy-triggered-list" id="r-policies"><span class="r-dash">—</span></div>
-    </div>
-
-    <div class="right-block">
-      <div class="r-label">EVIDENCE</div>
-      <div class="r-val" id="r-evidence" style="font-size:11px;color:var(--muted)"><span class="r-dash">—</span></div>
-    </div>
-
-    <div class="right-block" id="blk-ocr" style="display:none">
-      <div class="r-label">TEXT READ FROM IMAGE (OCR)</div>
-      <div class="expl-text" id="r-ocr" style="color:var(--text);word-break:break-word"></div>
-    </div>
-
-    <div class="right-block" id="blk-transcript" style="display:none">
-      <div class="r-label">AUDIO TRANSCRIPT</div>
-      <div class="expl-text" id="r-transcript" style="color:var(--text);word-break:break-word"></div>
-    </div>
-
-    <div class="right-block" id="blk-warn" style="display:none">
-      <div class="r-label" style="color:var(--amber)">WARNINGS</div>
-      <div class="expl-text" id="r-warn" style="color:var(--amber);word-break:break-word"></div>
-    </div>
-
-    <div class="explanation-block">
-      <div class="r-label">EXPLANATION</div>
-      <div class="expl-text" id="r-expl">Awaiting analysis…</div>
-    </div>
+  <div class="operator-bar">
+    <span class="operator-label" id="operator-status">Operator decision (optional)</span>
+    <button class="verdict-btn allow" onclick="verdict('ALLOW')">ALLOW</button>
+    <button class="verdict-btn review" onclick="verdict('REVIEW')">REVIEW</button>
+    <button class="verdict-btn block" onclick="verdict('BLOCK')">BLOCK</button>
   </div>
 
-</div><!-- /cols -->
+</section>
 
-<!-- BOTTOM BAR -->
-<div class="bottom-bar">
-  <div class="bar-left">
-    <button class="btn-analyze" id="analyze-btn" onclick="runAnalysis()">
-      [ ANALYZE ]
-    </button>
-    <div class="spinner" id="spin"></div>
-  </div>
-  <div class="bar-mid" style="font-size:10px;color:var(--muted);letter-spacing:.06em">
-    <span id="bar-status">ready</span>
-  </div>
-  <div class="bar-right">
-    <button class="btn-verdict btn-allow"  onclick="verdict('ALLOW')">ALLOW</button>
-    <button class="btn-verdict btn-review" onclick="verdict('REVIEW')">REVIEW</button>
-    <button class="btn-verdict btn-block"  onclick="verdict('BLOCK')">BLOCK</button>
-  </div>
+<div class="footer-note">CHEM · Multimodal Policy Analyzer</div>
+
 </div>
 
-</div><!-- /shell -->
-
 <script>
+
 const API = 'http://127.0.0.1:8000';
 
-/* ── policies list ── */
-const POLICIES = ['Violence','Hate Speech','Self-harm','Drugs','Extremism','Weapons'];
-const polList = document.getElementById('policy-list');
-POLICIES.forEach(p => {
-  const d = document.createElement('div');
-  d.className = 'policy-item';
-  d.innerHTML = `<input type="checkbox" checked/>${p}`;
-  polList.appendChild(d);
-});
+/* CATEGORIES
+   Misinformation removed.
+*/
 
-/* ── categories ── */
 const CATS = [
-  {key:'violent_threat',   label:'Violence'},
-  {key:'hate_speech',      label:'Hate'},
+  {key:'violent_threat',label:'Violence'},
+  {key:'hate_speech',label:'Hate Speech'},
   {key:'harassment_bullying',label:'Harassment'},
-  {key:'weapons_threat',   label:'Weapons'},
-  {key:'extremist_content',label:'Extremism'},
-  {key:'dangerous_misinformation',label:'Misinfo'},
+  {key:'weapons_threat',label:'Weapons'},
+  {key:'extremist_content',label:'Extremism'}
 ];
+
 const catsEl = document.getElementById('cats');
+
 CATS.forEach(c => {
   catsEl.innerHTML += `
     <div class="cat-row">
       <div class="cat-name">${c.label}</div>
-      <div class="cat-bar-bg"><div class="cat-bar-fill" id="cat-${c.key}" style="background:var(--green)"></div></div>
+      <div class="cat-bar-bg">
+        <div class="cat-bar-fill" id="cat-${c.key}"></div>
+      </div>
       <div class="cat-val" id="catv-${c.key}">—</div>
     </div>`;
 });
 
-/* ── file inputs ── */
-function onFile(inp, nameId, previewId) {
-  const f = inp.files[0];
-  if (!f) return;
-  document.getElementById(nameId).textContent = f.name;
-  if (previewId) {
-    const img = document.getElementById(previewId);
-    img.src = URL.createObjectURL(f);
-    img.style.display = 'block';
+
+/* FILE INPUTS */
+
+function onFile(inp,nameId,previewId){
+  const f=inp.files[0];
+  if(!f)return;
+
+  document.getElementById(nameId).textContent=f.name;
+
+  if(previewId){
+    const img=document.getElementById(previewId);
+    img.src=URL.createObjectURL(f);
+    img.style.display='block';
   }
 }
 
-/* ── health check ── */
-async function health() {
-  try {
-    const r = await fetch(`${API}/health`, {signal: AbortSignal.timeout(3000)});
-    const d = await r.json();
-    const ok = d.models_loaded;
-    document.getElementById('sdot').className = 'status-dot ' + (ok ? 'online' : 'err');
-    const off = [];
-    if (ok && d.ocr_available === false) off.push('OCR off');
-    if (ok && d.audio_available === false) off.push('audio off');
-    document.getElementById('stxt').textContent = ok
-      ? 'online — models loaded' + (off.length ? ' (' + off.join(', ') + ')' : '')
-      : 'degraded — ' + (d.error||'loading');
-  } catch {
-    document.getElementById('sdot').className = 'status-dot err';
-    document.getElementById('stxt').textContent = 'offline — start app.py';
+
+/* CLEAR INPUTS */
+
+function clearAll(){
+
+  document.getElementById('txt').value='';
+  document.getElementById('cc').textContent='0 / 2000';
+
+  ['img-file','aud-file'].forEach(id=>{
+    document.getElementById(id).value='';
+  });
+
+  ['img-name','aud-name'].forEach(id=>{
+    document.getElementById(id).textContent='';
+  });
+
+  const preview=document.getElementById('img-preview');
+
+  if(preview.src)URL.revokeObjectURL(preview.src);
+
+  preview.removeAttribute('src');
+  preview.style.display='none';
+
+  document.getElementById('bar-status').textContent='Inputs cleared';
+}
+
+
+/* HEALTH CHECK */
+
+async function health(){
+
+  try{
+
+    const r=await fetch(`${API}/health`,{
+      signal:AbortSignal.timeout(3000)
+    });
+
+    const d=await r.json();
+    const ok=d.models_loaded;
+
+    document.getElementById('sdot').className=
+      'status-dot '+(ok?'online':'err');
+
+    const off=[];
+
+    if(ok && d.ocr_available===false)off.push('OCR off');
+    if(ok && d.audio_available===false)off.push('audio off');
+
+    document.getElementById('stxt').textContent=ok
+      ? 'Models Loaded'+(off.length?' · '+off.join(', '):'')
+      : 'Degraded · '+(d.error||'loading');
+
+  }catch{
+
+    document.getElementById('sdot').className='status-dot err';
+
+    document.getElementById('stxt').textContent=
+      'Backend offline · start app.py';
   }
 }
-health(); setInterval(health, 8000);
 
-/* ── gauge ── */
-function drawGauge(score, verdict) {
-  const cv = document.getElementById('gauge');
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0,0,W,H);
+health();
+setInterval(health,8000);
 
-  const cx = W/2, cy = H - 12;
-  const r = 72, start = Math.PI, end = 2*Math.PI;
 
-  // Track
-  ctx.beginPath(); ctx.arc(cx,cy,r,start,end);
-  ctx.strokeStyle='#1c1f1c'; ctx.lineWidth=14; ctx.stroke();
+/* NEW CONTENT COMPOSITION GRAPH
+   Fixed hub-and-spoke design based on the reference image.
+*/
 
-  // Ticks
-  for (let i=0;i<=10;i++){
-    const a = Math.PI + (i/10)*Math.PI;
-    const x1=cx+Math.cos(a)*(r-9), y1=cy+Math.sin(a)*(r-9);
-    const x2=cx+Math.cos(a)*(r+2), y2=cy+Math.sin(a)*(r+2);
-    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
-    ctx.strokeStyle='#2e322e'; ctx.lineWidth=1; ctx.stroke();
-  }
+function drawGraph(nodes,edges){
 
-  if (score !== null) {
-    // Fill arc
-    const fillEnd = Math.PI + score * Math.PI;
-    const color = score >= 0.6 ? '#ff3b3b' : score >= 0.35 ? '#ffaa00' : '#00ff88';
-    ctx.beginPath(); ctx.arc(cx,cy,r,start,fillEnd);
-    ctx.strokeStyle=color; ctx.lineWidth=14; ctx.lineCap='butt'; ctx.stroke();
+  const cv=document.getElementById('graph');
+  const empty=document.getElementById('graph-empty');
 
-    // Needle
-    const a = Math.PI + score*Math.PI;
-    const nx=cx+Math.cos(a)*(r-22), ny=cy+Math.sin(a)*(r-22);
-    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(nx,ny);
-    ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
-
-    // Center dot
-    ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2);
-    ctx.fillStyle='#fff'; ctx.fill();
-
-    // Score text
-    ctx.font = '700 26px Courier New';
-    ctx.fillStyle = color;
-    ctx.textAlign='center'; ctx.textBaseline='bottom';
-    ctx.fillText(Math.round(score*100), cx, cy-6);
-
-    ctx.font = '10px Courier New';
-    ctx.fillStyle = '#5a635a';
-    ctx.fillText('/ 100', cx, cy+2);
-  } else {
-    // Placeholder dash
-    ctx.font = '700 22px Courier New';
-    ctx.fillStyle = '#3a3f3a';
-    ctx.textAlign='center'; ctx.textBaseline='bottom';
-    ctx.fillText('—', cx, cy-8);
-  }
-}
-drawGauge(null, null);
-
-/* ── graph canvas ── */
-function drawGraph(nodes, edges) {
-  if (!nodes || nodes.length === 0) return;
-  const cv = document.getElementById('graph');
-  document.getElementById('graph-empty').style.display='none';
+  empty.style.display='none';
   cv.style.display='block';
-  const W = cv.parentElement.clientWidth - 28;
-  cv.width = W; cv.height = 160;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0,0,W,160);
 
-  const EDGE_COLORS = {'0':'#00ff88','1':'#4da6ff','2':'#ffaa00','3':'#ffaa00','4':'#ff3b3b'};
-  const MOD_COLORS  = {text:'#00ff88',image:'#4da6ff',audio:'#b06aff',video:'#ffaa00',action:'#ff3b3b'};
+  const width=Math.max(280,cv.parentElement.clientWidth);
+  const height=240;
 
-  // Lay out nodes in a circle
-  const cx=W/2, cy=80, rad=Math.min(cx,cy)-24;
-  const pos={};
-  nodes.forEach((n,i) => {
-    const a = (i/nodes.length)*2*Math.PI - Math.PI/2;
-    pos[n.id]={x:cx+Math.cos(a)*rad, y:cy+Math.sin(a)*rad};
-  });
+  const dpr=window.devicePixelRatio||1;
 
-  // Edges
-  edges.forEach(e => {
-    const p=pos[e.source_id]||pos[e.source], q=pos[e.target_id]||pos[e.target];
-    if (!p||!q) return;
-    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y);
-    ctx.strokeStyle=EDGE_COLORS[String(e.edge_type)]||'#3a3f3a';
-    ctx.lineWidth=1.2; ctx.globalAlpha=0.7; ctx.stroke(); ctx.globalAlpha=1;
-  });
+  cv.width=width*dpr;
+  cv.height=height*dpr;
+  cv.style.width='100%';
+  cv.style.height=height+'px';
 
-  // Nodes
-  nodes.forEach(n => {
-    const p=pos[n.id]; if(!p) return;
-    const col=MOD_COLORS[n.modality||n.type]||'#5a635a';
-    ctx.beginPath(); ctx.arc(p.x,p.y,6,0,Math.PI*2);
-    ctx.fillStyle=n.harmful_signal?'#ff3b3b':col;
+  const ctx=cv.getContext('2d');
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+
+  /* Rounded rectangle helper */
+
+  function roundedRect(x,y,w,h,r,fill){
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+r,y);
+    ctx.lineTo(x+w-r,y);
+    ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r);
+    ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h);
+    ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r);
+    ctx.quadraticCurveTo(x,y,x+r,y);
+
+    ctx.closePath();
+    ctx.fillStyle=fill;
     ctx.fill();
-    ctx.strokeStyle='#0b0c0b'; ctx.lineWidth=1.5; ctx.stroke();
-    // label
-    ctx.font='9px Courier New'; ctx.fillStyle='#7a877a';
-    ctx.textAlign='center'; ctx.textBaseline='top';
-    const nm=(n.harmful_signal&&n.full_label)?n.full_label:(n.label==='text'?'text':(n.label||n.modality||n.type||''));
-    ctx.fillText(String(nm).length>16?String(nm).slice(0,15)+'…':String(nm), p.x, p.y+8);
-  });
+  }
+
+
+  /* Layout positions */
+
+  const cx=width/2;
+  const cy=119;
+
+  const centerW=112;
+  const centerH=48;
+
+  const pillW=Math.min(105,width*.29);
+  const pillH=43;
+
+  const top={x:cx-pillW/2,y:12};
+  const left={x:12,y:cy-pillH/2};
+  const right={x:width-pillW-12,y:cy-pillH/2};
+  const bottom={x:cx-pillW/2,y:height-pillH-10};
+
+  const center={
+    x:cx-centerW/2,
+    y:cy-centerH/2
+  };
+
+
+  /* Connecting lines */
+
+  ctx.beginPath();
+
+  ctx.moveTo(cx,top.y+pillH);
+  ctx.lineTo(cx,center.y);
+
+  ctx.moveTo(left.x+pillW,left.y+pillH/2);
+  ctx.lineTo(center.x,left.y+pillH/2);
+
+  ctx.moveTo(center.x+centerW,right.y+pillH/2);
+  ctx.lineTo(right.x,right.y+pillH/2);
+
+  ctx.moveTo(cx,center.y+centerH);
+  ctx.lineTo(cx,bottom.y);
+
+  ctx.strokeStyle='#a99b99';
+  ctx.lineWidth=1.7;
+  ctx.stroke();
+
+
+  /* Modality pills */
+
+  function drawPill(x,y,label,bg,iconColor,type){
+
+    roundedRect(x,y,pillW,pillH,22,bg);
+
+    ctx.save();
+
+    ctx.strokeStyle=iconColor;
+    ctx.fillStyle=iconColor;
+    ctx.lineWidth=1.7;
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
+
+    const ix=x+19;
+    const iy=y+pillH/2;
+
+    /* Text icon */
+
+    if(type==='text'){
+
+      ctx.strokeRect(ix-6,iy-9,12,18);
+      ctx.beginPath();
+      ctx.moveTo(ix-3,iy-3);
+      ctx.lineTo(ix+3,iy-3);
+      ctx.moveTo(ix-3,iy+1);
+      ctx.lineTo(ix+3,iy+1);
+      ctx.stroke();
+    }
+
+    /* Image icon */
+
+    if(type==='image'){
+
+      ctx.strokeRect(ix-9,iy-8,18,16);
+
+      ctx.beginPath();
+      ctx.arc(ix-3,iy-3,2,0,Math.PI*2);
+      ctx.moveTo(ix-8,iy+6);
+      ctx.lineTo(ix-2,iy);
+      ctx.lineTo(ix+2,iy+4);
+      ctx.lineTo(ix+5,iy+1);
+      ctx.lineTo(ix+8,iy+5);
+      ctx.stroke();
+    }
+
+    /* Audio icon */
+
+    if(type==='audio'){
+
+      const heights=[5,11,17,10,14,7];
+
+      heights.forEach((h,i)=>{
+
+        const xx=ix-10+i*4;
+
+        ctx.beginPath();
+        ctx.moveTo(xx,iy-h/2);
+        ctx.lineTo(xx,iy+h/2);
+        ctx.stroke();
+      });
+    }
+
+    /* Video icon */
+
+    if(type==='video'){
+
+      ctx.beginPath();
+      ctx.arc(ix,iy,9,0,Math.PI*2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(ix-2,iy-4);
+      ctx.lineTo(ix+4,iy);
+      ctx.lineTo(ix-2,iy+4);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    ctx.fillStyle='#302426';
+    ctx.font='13px Arial';
+    ctx.textAlign='left';
+    ctx.textBaseline='middle';
+
+    ctx.fillText(label,x+34,y+pillH/2);
+  }
+
+
+  /* Draw modalities */
+
+  drawPill(
+    top.x,top.y,
+    'Text',
+    '#e6eff9',
+    '#617b9b',
+    'text'
+  );
+
+  drawPill(
+    left.x,left.y,
+    'Image',
+    '#eaf1e5',
+    '#66866b',
+    'image'
+  );
+
+  drawPill(
+    right.x,right.y,
+    'Audio',
+    '#f8efdf',
+    '#a17e46',
+    'audio'
+  );
+
+  drawPill(
+    bottom.x,bottom.y,
+    'Video',
+    '#eee8f4',
+    '#827293',
+    'video'
+  );
+
+
+  /* Central content node */
+
+  roundedRect(
+    center.x,
+    center.y,
+    centerW,
+    centerH,
+    24,
+    '#e8c9c7'
+  );
+
+  ctx.strokeStyle='#a66f6b';
+  ctx.lineWidth=1.5;
+  ctx.strokeRect(
+    center.x+23,
+    center.y+14,
+    12,
+    17
+  );
+
+  ctx.beginPath();
+  ctx.moveTo(center.x+26,center.y+19);
+  ctx.lineTo(center.x+32,center.y+19);
+  ctx.moveTo(center.x+26,center.y+23);
+  ctx.lineTo(center.x+32,center.y+23);
+  ctx.stroke();
+
+  ctx.fillStyle='#493537';
+  ctx.font='14px Arial';
+  ctx.textAlign='left';
+  ctx.textBaseline='middle';
+  ctx.fillText(
+    'Content',
+    center.x+43,
+    cy
+  );
+
 }
 
-/* ── pipeline steps ── */
-function setStep(n) {
+
+/* PIPELINE STEPS */
+
+function setStep(n){
+
   for(let i=1;i<=6;i++){
+
     const el=document.getElementById('ps'+i);
-    el.className='pipe-step'+(i<n?' done':i===n?' active':'');
+
+    if(el){
+
+      el.className='pipe-step'+
+        (i<n?' done':i===n?' active':'');
+    }
   }
 }
 
-/* ── run analysis ── */
-async function runAnalysis() {
+
+/* RUN ANALYSIS */
+
+async function runAnalysis(){
+
   const btn=document.getElementById('analyze-btn');
   const spin=document.getElementById('spin');
   const bstat=document.getElementById('bar-status');
 
-  btn.disabled=true; spin.style.display='block'; setStep(2); bstat.textContent='decomposing…';
+  btn.disabled=true;
+  spin.style.display='inline-block';
 
-  const fd = new FormData();
+  document.getElementById('analyze-icon').style.display='none';
+
+  setStep(2);
+  bstat.textContent='Decomposing content…';
+
+  const fd=new FormData();
+
   const txt=document.getElementById('txt').value;
-  if(txt) fd.append('text',txt);
+
+  if(txt)fd.append('text',txt);
 
   const imgF=document.getElementById('img-file').files[0];
-  if(imgF) fd.append('image',imgF);
+
+  if(imgF)fd.append('image',imgF);
 
   const audF=document.getElementById('aud-file').files[0];
-  if(audF) fd.append('audio',audF);
 
-  setTimeout(()=>{ setStep(3); bstat.textContent='building graph…'; },800);
-  setTimeout(()=>{ setStep(4); bstat.textContent='matching patterns…'; },1600);
-  setTimeout(()=>{ setStep(5); bstat.textContent='scoring…'; },2400);
+  if(audF)fd.append('audio',audF);
 
-  try {
-    const resp = await fetch(`${API}/analyze`,{method:'POST',body:fd});
-    const data = await resp.json();
-    if(!resp.ok) throw new Error(data.error||resp.statusText);
-    setStep(6); bstat.textContent='complete';
+  const progressTimers=[
+
+    setTimeout(()=>{
+      setStep(3);
+      bstat.textContent='Building content graph…';
+    },800),
+
+    setTimeout(()=>{
+      setStep(4);
+      bstat.textContent='Matching patterns…';
+    },1600),
+
+    setTimeout(()=>{
+      setStep(5);
+      bstat.textContent='Scoring content…';
+    },2400)
+
+  ];
+
+  try{
+
+    const resp=await fetch(`${API}/analyze`,{
+      method:'POST',
+      body:fd
+    });
+
+    const data=await resp.json();
+
+    if(!resp.ok)throw new Error(data.error||resp.statusText);
+
+    setStep(6);
+    bstat.textContent='Analysis complete';
+
     renderResult(data);
-  } catch(e) {
-    bstat.textContent='error: '+e.message;
+
+    document.querySelector('.results-panel').scrollIntoView({
+      behavior:'smooth',
+      block:'start'
+    });
+
+  }catch(e){
+
+    bstat.textContent='Error: '+e.message;
     setStep(1);
-  } finally {
-    btn.disabled=false; spin.style.display='none';
+
+  }finally{
+
+    progressTimers.forEach(clearTimeout);
+
+    btn.disabled=false;
+    spin.style.display='none';
+
+    document.getElementById('analyze-icon').style.display='block';
   }
 }
 
-function renderResult(d) {
-  const score = d.harm_score;
-  const verdict = d.verdict;
-  const pct = Math.round(score*100);
 
-  // Gauge
-  drawGauge(score, verdict);
-  const gsdot=document.getElementById('gsdot');
-  const gstxt=document.getElementById('gstxt');
-  gsdot.style.background = verdict==='HARMFUL'?'var(--red)': score>=0.35?'var(--amber)':'var(--green)';
-  gstxt.textContent = verdict;
-  gstxt.style.color  = verdict==='HARMFUL'?'var(--red)': score>=0.35?'var(--amber)':'var(--green)';
+/* RENDER RESULTS */
 
-  // Category bars — use triggered_elements to infer category scores
-  const catScores={};
-  (d.triggered_elements||[]).forEach(el => {
-    const cat = el.policy_category;
-    if(cat) catScores[cat]=Math.max(catScores[cat]||0, el.confidence||score);
-  });
-  CATS.forEach(c => {
-    const v = catScores[c.key]||0;
-    const bar=document.getElementById('cat-'+c.key);
-    const val=document.getElementById('catv-'+c.key);
-    if(bar){
-      bar.style.width=Math.round(v*100)+'%';
-      bar.style.background=v>=0.6?'var(--red)':v>=0.35?'var(--amber)':'var(--green)';
-    }
-    if(val) val.textContent=v?Math.round(v*100):'—';
-  });
+function renderResult(d){
 
-  // Graph
-  drawGraph(d.nodes, d.edges);
+  const score=d.harm_score;
+  const verdict=d.verdict;
 
-  // Evidence rows
-  const ms=d.modality_scores||{};
-  ['text','image','audio'].forEach(m => {
-    const row=document.getElementById('ev-'+m);
-    const sc =document.getElementById('ev-'+m+'-score');
-    if(ms[m]!==undefined){
-      row.classList.add('active');
-      sc.textContent=ms[m];
-      sc.style.color=ms[m]>=0.35?'var(--red)':'var(--green)';
-    } else {
-      row.classList.remove('active');
-      sc.textContent='—';
-    }
-  });
+  const pct=Math.round(score*100);
 
-  // Right panel
-  const rScore=document.getElementById('r-score');
-  rScore.innerHTML=`<span class="r-val big ${verdict.toLowerCase()}">${pct}</span> <span style="font-size:13px;color:var(--muted)">/ 100</span>`;
+  const verdictEl=document.getElementById('r-verdict');
 
-  const rv=document.getElementById('r-verdict');
-  rv.textContent=verdict;
-  rv.className='r-sub '+(verdict==='HARMFUL'?'harmful':verdict==='SAFE'?'safe':'review');
+  verdictEl.textContent=verdict;
+
+  verdictEl.className='verdict-text '+
+    (verdict==='HARMFUL'?'harmful':
+    verdict==='SAFE'?'safe':'review');
+
+  document.getElementById('r-score').textContent=`${pct} / 100`;
+
+  document.getElementById('r-verdict-sub').textContent=
+    verdict==='HARMFUL'
+    ?'Potentially harmful content detected.'
+    :verdict==='SAFE'
+    ?'No policy violation detected.'
+    :'Content requires further review.';
+
+
+  /* Policy status */
 
   const rs=document.getElementById('r-status');
-  rs.innerHTML=verdict==='HARMFUL'
-    ?'<span style="color:var(--red)">VIOLATION DETECTED</span>'
-    :'<span style="color:var(--green)">CLEAR</span>';
 
-  // Policies triggered
-  const rp=document.getElementById('r-policies');
+  rs.textContent=verdict==='HARMFUL'
+    ?'VIOLATION DETECTED'
+    :'CLEAR';
+
+  rs.style.color=verdict==='HARMFUL'
+    ?'#b64f51'
+    :'#536f91';
+
+  document.getElementById('r-status-sub').textContent=
+    verdict==='HARMFUL'
+    ?'One or more policy concerns were identified.'
+    :'Content is within policy guidelines.';
+
+
+  /* Risk category scores */
+
+  const catScores={};
+
+  (d.triggered_elements||[]).forEach(el=>{
+
+    const cat=el.policy_category;
+
+    if(cat){
+
+      catScores[cat]=Math.max(
+        catScores[cat]||0,
+        el.confidence||score
+      );
+    }
+  });
+
+
+  /* Only the five remaining categories are rendered */
+
+  CATS.forEach(c=>{
+
+    const v=catScores[c.key]||0;
+
+    const bar=document.getElementById('cat-'+c.key);
+    const val=document.getElementById('catv-'+c.key);
+
+    if(bar){
+
+      bar.style.width=Math.round(v*100)+'%';
+
+      bar.style.background=
+        v>=0.6?'#bd5e60':
+        v>=0.35?'#c39b62':
+        '#c99191';
+    }
+
+    if(val){
+
+      val.textContent=v
+        ?`${(v*100).toFixed(1)}%`
+        :'—';
+    }
+
+  });
+
+
+  /* New hub-and-spoke graph */
+
+  drawGraph(d.nodes,d.edges);
+
+
+  /* Modality scores */
+
+  const ms=d.modality_scores||{};
+
+  ['text','image','audio'].forEach(m=>{
+
+    const row=document.getElementById('ev-'+m);
+    const sc=document.getElementById('ev-'+m+'-score');
+
+    if(ms[m]!==undefined){
+
+      row.classList.add('active');
+
+      sc.textContent=ms[m];
+
+      sc.style.color=ms[m]>=0.35
+        ?'#b64f51'
+        :'#477b58';
+
+    }else{
+
+      row.classList.remove('active');
+      sc.textContent='—';
+      sc.style.color='';
+    }
+  });
+
+
+  /* Policy evidence */
+
+  const rpEvidence=document.getElementById('r-policy-evidence');
+
+  const els=d.triggered_elements||[];
+
+  rpEvidence.textContent=els.length
+    ?`${els.length} policy-triggering element(s) were identified. Review the triggered evidence and policy clause below.`
+    :'No policy-triggering keywords, objects or contextual patterns were found in the provided modalities.';
+
   const pc=d.policy_clause;
+
   if(pc && typeof pc==='object'){
-    rp.innerHTML=`<span class="ptag active">${pc.clause_id||''} — ${pc.title||''}</span>`;
-  } else {
-    rp.innerHTML='<span class="r-dash">—</span>';
+
+    rpEvidence.textContent+=
+      `\nPolicy clause: ${pc.clause_id||''} — ${pc.title||''}`;
   }
 
-  // Evidence summary
-  const re=document.getElementById('r-evidence');
-  const els=d.triggered_elements||[];
-  re.textContent=els.length?`${els.length} element(s) triggered`:'none';
+  document.getElementById('r-evidence').textContent=
+    els.length
+    ?`${els.length} element(s) triggered`
+    :'No triggered elements';
 
-  // Extracted text / transcript / warnings (textContent only: this text comes
-  // from user-supplied images and audio, so it is never injected as HTML).
+
+  /* Additional result blocks */
+
   const showBlock=(blk,el,val)=>{
-    document.getElementById(blk).style.display = val ? 'block' : 'none';
-    document.getElementById(el).textContent = val || '';
+
+    const block=document.getElementById(blk);
+
+    block.hidden=!val;
+
+    document.getElementById(el).textContent=val||'';
   };
-  showBlock('blk-ocr','r-ocr', d.ocr_text);
-  showBlock('blk-transcript','r-transcript', d.transcript);
-  showBlock('blk-warn','r-warn', (d.warnings||[]).join('\n'));
-  document.getElementById('r-warn').style.whiteSpace='pre-line';
 
-  // Explanation
-  document.getElementById('r-expl').textContent = d.explanation||'No explanation returned.';
+  showBlock('blk-ocr','r-ocr',d.ocr_text);
+
+  showBlock('blk-transcript','r-transcript',d.transcript);
+
+  showBlock(
+    'blk-warn',
+    'r-warn',
+    (d.warnings||[]).join('\n')
+  );
+
+  document.getElementById('r-expl').textContent=
+    d.explanation||'No explanation returned.';
 }
 
-function verdict(v) {
-  document.getElementById('bar-status').textContent='operator decision: '+v;
+
+/* OPERATOR DECISION */
+
+function verdict(v){
+
+  document.getElementById('operator-status').textContent=
+    'Operator decision: '+v;
+
+  document.getElementById('bar-status').textContent=
+    'Operator decision: '+v;
 }
 
-/* init */
-drawGauge(null,null);
 </script>
 </body>
 </html>
