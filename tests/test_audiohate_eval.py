@@ -194,3 +194,31 @@ def test_older_encoder_without_transcript_score_reports_only_its_own_score(fake_
     rep = run_eval(splits, ["val", "test"], legacy, str(tmp_path / "c.json"), "k")
     assert list(rep["variants"]) == ["full"]
     assert rep["variants"]["full"]["test"]["tuned"]["accuracy"] == 1.0
+
+
+# --------------------------------------------------------------------------
+# No Metadata.csv: labels from folders, sentences from file names
+# --------------------------------------------------------------------------
+
+def test_loads_without_metadata_csv_using_folder_and_file_names(fake_root):
+    os.remove(os.path.join(fake_root, "Metadata.csv"))
+    raw = os.path.join(fake_root, "AudioHate-DB", "Raw Data")
+    # Real-world names: nh3_s97.wav / h2_s5.wav (cycle digit + sentence id).
+    for d, name in (("Non_Hate", "nh3_s97.wav"), ("Hate", "h2_s5.wav")):
+        open(os.path.join(raw, d, name), "wb").close()
+    df, info = load_audiohate(fake_root)
+    assert info["metadata_path"] is None and info["possible_speaker_columns"] == []
+    assert len(df) == 242 and df["division"].isna().all()
+    row = df[df["recording_id"] == "nh3_s97"].iloc[0]
+    assert (row["sentence_id"], row["label"], row["class"]) == ("s97", 0, "Non Hate")
+    assert df[df["recording_id"] == "h2_s5"].iloc[0]["label"] == 1
+    # Unmatched names fall back to the stem and still split cleanly.
+    parts = grouped_split(df, seed=2)
+    assert sum(len(p) for p in parts.values()) == len(df)
+
+
+def test_no_division_breakdown_without_division_info(fake_root, tmp_path):
+    os.remove(os.path.join(fake_root, "Metadata.csv"))
+    df, _ = load_audiohate(fake_root)
+    rep = run_eval(grouped_split(df, seed=3), ["val", "test"], _fake_encoder([]), str(tmp_path / "c.json"), "k")
+    assert "accuracy_by_division" not in rep["variants"]["full"]["test"]

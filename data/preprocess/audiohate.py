@@ -20,23 +20,25 @@ Use :func:`load_audiohate` then :func:`grouped_split`.
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, Tuple
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
 CLASS_TO_LABEL = {"Hate": 1, "Non Hate": 0}
 _CLASS_FOLDER = {"Hate": "Hate", "Non Hate": "Non_Hate"}
+_FILE_RE = re.compile(r"^[a-z]*?(\d+)_(s\d+)$", re.IGNORECASE)  # e.g. nh3_s97 -> cycle 3, s97
 _SPEAKER_HINTS = ("speaker", "participant", "subject", "gender", "age", "person")
 
 
-def _find_paths(root: str, variant: str = "Raw Data") -> Tuple[str, str]:
-    """Return ``(metadata_csv, data_dir)``; search a few levels down.
+def _find_paths(root: str, variant: str = "Raw Data") -> Tuple[Optional[str], str]:
+    """Return ``(metadata_csv or None, data_dir)``; search a few levels down.
 
     The Mendeley download unzips into nested ``AudioHate-DB/AudioHate-DB/...``
     folders, so ``Metadata.csv`` and the ``Raw Data`` / ``Processed Data``
     folders are looked up recursively (4 levels) instead of at fixed paths.
     ``data_dir`` is the first folder named ``variant`` that holds both class
-    folders (``Hate`` and ``Non_Hate``).
+    folders (``Hate`` and ``Non_Hate``).  ``Metadata.csv`` is optional.
     """
     root = os.path.abspath(root)
     meta, data = None, None
@@ -52,26 +54,19 @@ def _find_paths(root: str, variant: str = "Raw Data") -> Tuple[str, str]:
                 data = cur
         if meta and data:
             break
-    if meta is None or data is None:
+    if data is None:
         listing = sorted(os.listdir(root)) if os.path.isdir(root) else "(folder missing)"
         raise FileNotFoundError(
-            f"AudioHate-DB not found under {root!r}. Need Metadata.csv "
-            f"(found: {meta}) and a {variant!r} folder with Hate and Non_Hate "
-            f"inside (found: {data}). Folder contains: {listing}. Point "
-            "--audio-root at the unzipped dataset folder."
+            f"AudioHate-DB not found under {root!r}. Need a {variant!r} folder "
+            f"with Hate and Non_Hate inside (Metadata.csv, found: {meta}, is "
+            f"optional). Folder contains: {listing}. Point --audio-root at the "
+            "unzipped dataset folder."
         )
     return meta, data
 
 
-def load_audiohate(root: str, variant: str = "Raw Data") -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Read the metadata and expand it to one row per existing recording.
-
-    ``variant`` picks the audio folder: ``"Raw Data"`` or ``"Processed Data"``.
-    Returns ``(df, info)``.  ``df`` has ``sentence_id, recording_id, path`` (absolute),
-    ``rel_path``, ``label`` (1 = Hate), ``class`` and ``division``.  ``info`` is a
-    diagnostics dict (missing files, duplicates, possible speaker columns).
-    """
-    meta_path, raw_dir = _find_paths(root, variant)
+def _rows_from_metadata(meta_path: str, raw_dir: str) -> Tuple[List[str], List[Dict[str, Any]], List[str]]:
+    """Expand ``Metadata.csv`` to one row per recording that exists on disk."""
     meta = pd.read_csv(meta_path)
 
     # Drop repeated header rows and anything that is not a real sentence row.
@@ -104,9 +99,52 @@ def load_audiohate(root: str, variant: str = "Raw Data") -> Tuple[pd.DataFrame, 
                 "label": CLASS_TO_LABEL[cls], "class": cls,
                 "division": r[dcol] if dcol else None,
             })
+    return list(meta.columns), rows, missing
+
+
+def _rows_from_folders(data_dir: str) -> List[Dict[str, Any]]:
+    """No Metadata.csv: label from the class folder, sentence from the file name.
+
+    ``nh3_s97.wav`` in ``Non_Hate`` is recording cycle 3 of sentence ``s97``.
+    Names that do not follow that pattern use the file stem as the sentence id.
+    There is no division information in this mode.
+    """
+    present = {n.lower(): n for n in os.listdir(data_dir)}
+    rows: List[Dict[str, Any]] = []
+    for cls, folder in _CLASS_FOLDER.items():
+        actual = present.get(folder.lower())
+        if actual is None:
+            continue
+        for name in sorted(os.listdir(os.path.join(data_dir, actual))):
+            stem, ext = os.path.splitext(name)
+            if ext.lower() != ".wav":
+                continue
+            m = _FILE_RE.match(stem)
+            rows.append({
+                "sentence_id": m.group(2).lower() if m else stem, "recording_id": stem,
+                "rel_path": os.path.join(actual, name),
+                "path": os.path.join(data_dir, actual, name),
+                "label": CLASS_TO_LABEL[cls], "class": cls, "division": None,
+            })
+    return rows
+
+
+def load_audiohate(root: str, variant: str = "Raw Data") -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """Read the metadata and expand it to one row per existing recording.
+
+    ``variant`` picks the audio folder: ``"Raw Data"`` or ``"Processed Data"``.
+    Returns ``(df, info)``.  ``df`` has ``sentence_id, recording_id, path`` (absolute),
+    ``rel_path``, ``label`` (1 = Hate), ``class`` and ``division``.  ``info`` is a
+    diagnostics dict (missing files, duplicates, possible speaker columns).
+    """
+    meta_path, raw_dir = _find_paths(root, variant)
+    if meta_path:
+        columns, rows, missing = _rows_from_metadata(meta_path, raw_dir)
+    else:
+        columns, rows, missing = [], _rows_from_folders(raw_dir), []
     df = pd.DataFrame(rows)
     if df.empty:
-        raise RuntimeError("No recordings in Metadata.csv matched files on disk.")
+        raise RuntimeError("No recordings found: Metadata.csv matched no files on disk, or the class folders hold no .wav files.")
 
     # The key is the file, not the recording id: the same id could legitimately
     # appear in both class folders, and dropping on id alone would delete rows.
@@ -118,7 +156,7 @@ def load_audiohate(root: str, variant: str = "Raw Data") -> Tuple[pd.DataFrame, 
         "metadata_path": meta_path,
         "variant": variant,
         "raw_dir": raw_dir,
-        "metadata_columns": list(meta.columns),
+        "metadata_columns": columns,
         "sentences": int(df["sentence_id"].nunique()),
         "recordings": int(len(df)),
         "duplicates_dropped": int(before - len(df)),
@@ -127,7 +165,7 @@ def load_audiohate(root: str, variant: str = "Raw Data") -> Tuple[pd.DataFrame, 
         "class_counts": {k: int(v) for k, v in df["class"].value_counts().items()},
         # Speaker columns would allow a speaker-disjoint split; none = unknown.
         "possible_speaker_columns": [
-            c for c in meta.columns if any(h in c.lower() for h in _SPEAKER_HINTS)
+            c for c in columns if any(h in c.lower() for h in _SPEAKER_HINTS)
         ],
     }
     return df, info

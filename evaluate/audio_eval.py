@@ -190,7 +190,7 @@ def run_eval(
             entry = {"fixed_0.5": _metrics(y, p, 0.5)}
             if tuned is not None:
                 entry["tuned"] = _metrics(y, p, tuned)
-            if name == "test" and ok[name]:
+            if name == "test" and ok[name] and any(r["division"] is not None for r in ok[name]):
                 by_div: Dict[str, Any] = {}
                 thr = tuned if tuned is not None else 0.5
                 for d in sorted({str(r["division"]) for r in ok[name]}):
@@ -241,6 +241,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     df, info = load_audiohate(args.audio_root, args.variant)
     print(f"[audio_eval] {info['recordings']} recordings, {info['sentences']} sentences, "
           f"classes {info['class_counts']}")
+    if not info["metadata_path"]:
+        print("[audio_eval] no Metadata.csv found: labels come from the Hate / Non_Hate folders and "
+              "sentences from the file names (e.g. nh3_s97 = sentence s97); no division breakdown.")
     if info["missing_files"]:
         print(f"[audio_eval] WARNING: {len(info['missing_files'])} files named in Metadata.csv are missing")
     if info["recording_ids_in_both_classes"]:
