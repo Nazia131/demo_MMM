@@ -193,13 +193,13 @@ def split_indices(y: np.ndarray, seed: int, groups: Optional[Sequence[str]] = No
         rng = np.random.default_rng(seed)
         out: Dict[str, List[int]] = {"train": [], "val": [], "test": []}
         for lab in (0, 1):
-            gs = sorted({g for g, yy in zip(groups, y) if yy == lab})
+            gs = sorted({g for g, yy in zip(groups, y, strict=True) if yy == lab})
             rng.shuffle(gs)
             n_tr, n_va = int(round(0.70 * len(gs))), int(round(0.15 * len(gs)))
             parts = {"train": gs[:n_tr], "val": gs[n_tr:n_tr + n_va], "test": gs[n_tr + n_va:]}
             for name, members in parts.items():
                 keep = set(members)
-                out[name] += [i for i, (g, yy) in enumerate(zip(groups, y)) if yy == lab and g in keep]
+                out[name] += [i for i, (g, yy) in enumerate(zip(groups, y, strict=True)) if yy == lab and g in keep]
         if not all(out.values()):
             raise SystemExit("Grouped split left an empty train/val/test set; use --group-by clip or more data.")
         return {k: np.array(sorted(v)) for k, v in out.items()}

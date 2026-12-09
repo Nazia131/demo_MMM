@@ -45,7 +45,7 @@ def test_grouped_split_keeps_a_sentence_together():
                 ids.append(f"x/{cls}/{spk}_s{s}.wav")
                 labels.append(lab)
     y = np.array(labels)
-    groups = [group_key(i, l) for i, l in zip(ids, labels)]
+    groups = [group_key(i, l) for i, l in zip(ids, labels, strict=True)]
     splits = train_audio.split_indices(y, seed=3, groups=groups)
     where = {}
     for name, idx in splits.items():
