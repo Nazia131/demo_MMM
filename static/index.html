@@ -1525,6 +1525,12 @@ function renderResult(d){
   });
 
 
+  /* Keyword-rule matches also light up their bars */
+  (d.text_pattern_categories||[]).forEach(cat=>{
+    catScores[cat]=Math.max(catScores[cat]||0,d.prototype_score||score);
+  });
+
+
   /* Only the five remaining categories are rendered */
 
   CATS.forEach(c=>{

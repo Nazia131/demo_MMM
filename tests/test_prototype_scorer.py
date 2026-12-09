@@ -47,3 +47,22 @@ def test_explanation_agrees_with_verdict_and_cites_evidence():
     assert "Violence" in r["explanation"] and "text 91" in r["explanation"]
     safe = PrototypeHarmScorer().score(_graph("hello"), {"text": 0.01})
     assert safe["explanation"].startswith("SAFE:")
+
+
+def _judged(sentence, hate):
+    g = _graph(sentence)
+    g["nodes"][0]["hate_score"] = hate
+    return g
+
+
+def test_context_rules_are_skipped_once_hate_model_has_judged():
+    s = PrototypeHarmScorer()
+    text = "islam is not an extremist religion"
+    assert s.score(_judged(text, 0.02), {"text": 0.05})["verdict"] == "SAFE"
+    # no model available: the keyword rule still acts as a fallback
+    assert s.score(_graph(text), {"text": 0.05})["verdict"] == "HARMFUL"
+
+
+def test_hate_model_positive_is_flagged_without_any_rule():
+    r = PrototypeHarmScorer().score(_judged("those people are subhuman", 0.6), {"text": 0.6})
+    assert r["verdict"] == "HARMFUL" and r["text_pattern_score"] == 0

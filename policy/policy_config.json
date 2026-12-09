@@ -100,6 +100,10 @@
     }
   },
 
+  "hate_model": {
+    "name": "facebook/roberta-hate-speech-dynabench-r4-target",
+    "threshold": 0.5
+  },
   "toxic_bert_mapping": {
     "description": "Maps the six unitary/toxic-bert output labels to CHEM policy harm categories. Used by the text encoder so that toxic-bert scores are re-expressed as policy categories with no hardcoded semantics in Python.",
     "labels": {

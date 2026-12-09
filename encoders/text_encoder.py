@@ -102,7 +102,34 @@ class TextEncoder:
             f"| score labels={self._toxic_map.get('text_harm_score_labels')}"
         )
 
+        # --- context-aware hate-speech classifier (optional) -----------------
+        # If it cannot load, hate_score stays None and the scorer falls back
+        # to its keyword rules.
+        hate_cfg = self._config.get("hate_model", {})
+        self._hate_threshold = float(hate_cfg.get("threshold", 0.5))
+        self._hate_model = None
+        try:
+            name = hate_cfg["name"]
+            print(f"[CHEM][text_encoder] Loading {name} for hate speech ...")
+            self._hate_tokenizer = AutoTokenizer.from_pretrained(name)
+            model = AutoModelForSequenceClassification.from_pretrained(name)
+            self._hate_index = {v.lower(): k for k, v in model.config.id2label.items()}["hate"]
+            self._hate_model = model.to(self.device).eval()
+        except Exception as exc:
+            print(f"[CHEM][text_encoder] Hate model unavailable, using rules: {exc}")
+
     # ------------------------------------------------------------------ utils
+    def _hate_score(self, text: str) -> Optional[float]:
+        """Probability that ``text`` is hate speech, or None if no model/text."""
+        if self._hate_model is None or not text.strip():
+            return None
+        enc = self._hate_tokenizer(
+            text, return_tensors="pt", truncation=True, max_length=256
+        ).to(self.device)
+        with self._torch.no_grad():
+            logits = self._hate_model(**enc).logits.squeeze(0)
+        return float(self._torch.softmax(logits, dim=-1)[self._hate_index])
+
     def _embed(self, text: str) -> List[float]:
         """Return a 768-d RoBERTa embedding for ``text``.
 
@@ -225,6 +252,10 @@ class TextEncoder:
         )
         idx += 1
 
+        hate = self._hate_score(text)
+        if hate is not None:
+            elements[0]["hate_score"] = hate
+
         # (2/3) Harmful policy-category nodes, deduplicated by category id.
         # Track the best (highest-confidence) occurrence per category.
         best_per_category: Dict[str, float] = {}
@@ -236,6 +267,11 @@ class TextEncoder:
                 continue
             if prob > best_per_category.get(category, -1.0):
                 best_per_category[category] = prob
+
+        if hate is not None and hate >= self._hate_threshold:
+            best_per_category["hate_speech"] = max(
+                hate, best_per_category.get("hate_speech", 0.0)
+            )
 
         for category, prob in sorted(
             best_per_category.items(), key=lambda kv: kv[1], reverse=True
@@ -262,6 +298,9 @@ class TextEncoder:
         harm_score = 0.0
         if score_labels:
             harm_score = max((scores.get(lbl, 0.0) for lbl in score_labels), default=0.0)
+
+        if hate is not None and hate >= self._hate_threshold:
+            harm_score = max(harm_score, hate)
 
         print(
             f"[CHEM][text_encoder] -> {len(elements)} element(s), "

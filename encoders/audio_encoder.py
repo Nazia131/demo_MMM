@@ -342,6 +342,12 @@ class AudioEncoder:
         )
         idx += 1
 
+        # Carry the hate model's verdict on the transcript, so the scorer
+        # skips its context-blind rules for speech too.
+        for tel in text_result.get("elements", []):
+            if "hate_score" in tel:
+                elements[0]["hate_score"] = tel["hate_score"]
+
         # (b) Re-emit transcript-derived text elements as audio-modality nodes
         #     so downstream graph edges see them under this clip's timeline.
         for tel in text_result.get("elements", []):

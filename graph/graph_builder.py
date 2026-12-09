@@ -240,6 +240,7 @@ class ContentCompositionGraphBuilder:
             "target_id",
             "text",
             "language",
+            "hate_score",
         ):
             if optional_key in element:
                 meta[optional_key] = element[optional_key]

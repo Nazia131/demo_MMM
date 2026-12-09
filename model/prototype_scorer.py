@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, Optional
 import re
 
-from utils.config import get_coefficient, get_policy_clause
+from utils.config import get_coefficient, load_policy_config, get_policy_clause
 
 
 class PrototypeHarmScorer:
@@ -19,6 +19,10 @@ class PrototypeHarmScorer:
     def __init__(self):
         self.threshold = float(
             get_coefficient("final_harm_threshold")
+        )
+
+        self.hate_threshold = float(
+            load_policy_config().get("hate_model", {}).get("threshold", 0.5)
         )
 
         self.cross_modal_bonus = float(
@@ -103,6 +107,9 @@ class PrototypeHarmScorer:
     ) -> Dict[str, Any]:
 
         texts = []
+        # True once the hate-speech model has judged this text; the
+        # context-blind rules below are then skipped.
+        model_ran = False
 
         for node in self._get_nodes(graph):
 
@@ -113,6 +120,9 @@ class PrototypeHarmScorer:
             # else the encoder's ``full_label`` preview.  Category nodes
             # carry no sentence, so their labels must not be mixed in.
             # Audio nodes carry the spoken transcript in ``text``.
+            if node.get("hate_score") is not None:
+                model_ran = True
+
             value = node.get("text")
 
             if not value and node.get("label") == "text":
@@ -181,7 +191,7 @@ class PrototypeHarmScorer:
 
         ]
 
-        if any(
+        if not model_ran and any(
             re.search(
                 pattern,
                 text,
@@ -245,7 +255,7 @@ class PrototypeHarmScorer:
 
         ]
 
-        if any(
+        if not model_ran and any(
             re.search(
                 pattern,
                 text,
@@ -313,7 +323,7 @@ class PrototypeHarmScorer:
 
         ]
 
-        if any(
+        if not model_ran and any(
             re.search(
                 pattern,
                 text,
@@ -744,6 +754,19 @@ class PrototypeHarmScorer:
                 text_score * 0.35
             )
 
+        # The hate model's positive calls count at full strength.
+        hate_score = max(
+            (
+                self._safe_score(node.get("hate_score"))
+                for node in self._get_nodes(graph)
+                if node.get("modality") == "text"
+            ),
+            default=0.0,
+        )
+
+        if hate_score >= self.hate_threshold:
+            text_evidence_score = max(text_evidence_score, hate_score)
+
         # --------------------------------------------------------
         # IMAGE
         # --------------------------------------------------------
@@ -906,6 +929,7 @@ class PrototypeHarmScorer:
         if (
             explicit_text >= 0.55
             or text_score >= 0.75
+            or hate_score >= self.hate_threshold
         ):
 
             harmful_modalities.append(
