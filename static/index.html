@@ -570,6 +570,34 @@ canvas#graph{
 .extra-label{font:700 13px var(--ui);color:#936a68;margin-bottom:6px}
 .extra-text{font:13px/1.5 var(--ui);color:#55484a;white-space:pre-wrap}
 
+.extract-card{margin-top:16px}
+.extract-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.extract-col{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px 15px;
+  background:#fffaf9;
+  min-width:0;
+}
+.extract-col.audio{background:#f3f6fb}
+.extract-text{
+  font:15px/1.5 var(--font);
+  color:#4b4142;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  min-height:46px;
+}
+.extract-text.empty{color:var(--muted);font-style:italic}
+.extract-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.extract-chip{
+  font:12px var(--ui);
+  color:#6b5c5e;
+  background:#f4e9e8;
+  border-radius:999px;
+  padding:3px 10px;
+}
+.extract-col.audio .extract-chip{background:#e4eaf4;color:#52627a}
+
 .operator-bar{
   display:flex;
   align-items:center;
@@ -624,7 +652,7 @@ canvas#graph{
   .upload-card{padding:12px}
   .upload-title{font-size:17px;margin-bottom:9px}
   .file-drop{height:100px}
-  .summary-grid,.results-grid,.lower-grid{grid-template-columns:1fr}
+  .summary-grid,.results-grid,.lower-grid,.extract-grid{grid-template-columns:1fr}
   .summary-card{min-height:88px;padding:14px}
   .summary-card h3{font-size:20px}
   .summary-card p{font-size:14px}
@@ -812,6 +840,34 @@ canvas#graph{
 
   </div>
 
+  <div class="result-card extract-card">
+
+    <div class="result-title">
+      <span>▥</span>
+      <div>
+        <h3>Extracted Content</h3>
+        <p>What the system read from the image and heard in the audio.</p>
+      </div>
+    </div>
+
+    <div class="extract-grid">
+
+      <div class="extract-col">
+        <div class="extra-label">▧ Text read from image (OCR)</div>
+        <div class="extract-text empty" id="r-ocr">Awaiting analysis…</div>
+        <div class="extract-meta" id="r-ocr-meta"></div>
+      </div>
+
+      <div class="extract-col audio">
+        <div class="extra-label">♫ Audio transcript</div>
+        <div class="extract-text empty" id="r-transcript">Awaiting analysis…</div>
+        <div class="extract-meta" id="r-audio-meta"></div>
+      </div>
+
+    </div>
+
+  </div>
+
   <div class="lower-grid">
 
     <div class="result-card">
@@ -869,16 +925,6 @@ canvas#graph{
             Policy-triggering elements and contextual evidence will appear here after analysis.
           </p>
         </div>
-      </div>
-
-      <div class="extra-block" id="blk-ocr" hidden>
-        <div class="extra-label">Text read from image (OCR)</div>
-        <div class="extra-text" id="r-ocr"></div>
-      </div>
-
-      <div class="extra-block" id="blk-transcript" hidden>
-        <div class="extra-label">Audio transcript</div>
-        <div class="extra-text" id="r-transcript"></div>
       </div>
 
       <div class="extra-block" id="blk-warn" hidden>
@@ -1576,9 +1622,64 @@ function renderResult(d){
     document.getElementById(el).textContent=val||'';
   };
 
-  showBlock('blk-ocr','r-ocr',d.ocr_text);
+  /* Extracted content (OCR text + audio transcript with its features) */
 
-  showBlock('blk-transcript','r-transcript',d.transcript);
+  const fillExtract=(textId,metaId,text,emptyMsg,chips)=>{
+
+    const t=document.getElementById(textId);
+
+    t.textContent=text||emptyMsg;
+    t.classList.toggle('empty',!text);
+
+    const meta=document.getElementById(metaId);
+
+    meta.textContent='';
+
+    chips.forEach(c=>{
+      const s=document.createElement('span');
+      s.className='extract-chip';
+      s.textContent=c;
+      meta.appendChild(s);
+    });
+  };
+
+  const fmtPct=v=>`${(v*100).toFixed(1)}%`;
+
+  const hasImage=ms.image!==undefined;
+  const hasAudio=ms.audio!==undefined;
+
+  const ocrChips=[];
+
+  if(hasImage && d.ocr_text)ocrChips.push(`OCR toxicity ${fmtPct(d.ocr_score||0)}`);
+
+  fillExtract(
+    'r-ocr','r-ocr-meta',
+    d.ocr_text,
+    hasImage?'No text found in the image.':'No image provided.',
+    ocrChips
+  );
+
+  const af=d.acoustic_features||{};
+  const audChips=[];
+
+  if(hasAudio){
+
+    if(d.audio_language)audChips.push(`language: ${d.audio_language}`);
+    if(af.duration)audChips.push(`${af.duration.toFixed(1)} s`);
+    if(af.pitch_mean)audChips.push(`pitch ${Math.round(af.pitch_mean)} Hz`);
+    if(af.pitch_cov!==undefined)audChips.push(`pitch variation ${af.pitch_cov.toFixed(2)}`);
+    if(af.agitation!==undefined)
+      audChips.push(`agitation ${fmtPct(af.agitation)}${af.agitated?' (agitated)':''}`);
+    if(af.rms_energy!==undefined)audChips.push(`loudness ${af.rms_energy.toFixed(3)}`);
+    audChips.push(`audio score ${fmtPct(ms.audio)}`);
+  }
+
+  fillExtract(
+    'r-transcript','r-audio-meta',
+    d.transcript,
+    hasAudio?'No speech was detected in the audio.':'No audio provided.',
+    audChips
+  );
 
   showBlock(
     'blk-warn',

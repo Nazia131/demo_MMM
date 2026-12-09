@@ -352,6 +352,8 @@ class CHEMPipeline:
         ocr_text = ""
         ocr_score = 0.0
         transcript = ""
+        audio_language = ""
+        audio_features: Dict[str, Any] = {}
 
         # ==============================================================
         # TEXT
@@ -489,6 +491,8 @@ class CHEMPipeline:
             res = self.audio_encoder.encode(audio_path)
 
             transcript = res.get("transcript", "") or ""
+            audio_language = res.get("language", "") or ""
+            audio_features = res.get("acoustic_features", {}) or {}
 
             for _msg in res.get("warnings", []) or []:
                 warnings.append(f"Audio: {_msg}")
@@ -841,6 +845,19 @@ class CHEMPipeline:
 
             # Speech-to-text output for an uploaded audio clip.
             "transcript": transcript,
+
+            # Detected spoken language and the acoustic features extracted
+            # from the clip (pitch, energy, agitation, duration ...).
+            "audio_language": audio_language,
+
+            "acoustic_features": {
+                key: (
+                    round(value, 4)
+                    if isinstance(value, float)
+                    else value
+                )
+                for key, value in audio_features.items()
+            },
 
             # Anything that degraded the run (OCR missing, transcription
             # failed, ...), so it is visible in the UI.
