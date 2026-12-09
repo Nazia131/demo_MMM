@@ -180,3 +180,17 @@ def test_finds_data_inside_triple_nested_folders_and_processed_variant(fake_root
     assert len(df_raw) == len(df_proc) == 240
     assert "Raw Data" in df_raw.path.iloc[0] and "Processed Data" in df_proc.path.iloc[0]
     assert info_proc["variant"] == "Processed Data"
+
+
+def test_older_encoder_without_transcript_score_reports_only_its_own_score(fake_root, tmp_path):
+    df, _ = load_audiohate(fake_root)
+    splits = grouped_split(df, seed=3)
+
+    def legacy(path):
+        hate = os.sep + "Hate" + os.sep in path
+        return {"transcript": "words", "language": "en", "harm_score": 0.9 if hate else 0.1,
+                "acoustic_features": {"agitation": 1.0, "duration": 1.0}, "segments": [], "warnings": []}
+
+    rep = run_eval(splits, ["val", "test"], legacy, str(tmp_path / "c.json"), "k")
+    assert list(rep["variants"]) == ["full"]
+    assert rep["variants"]["full"]["test"]["tuned"]["accuracy"] == 1.0

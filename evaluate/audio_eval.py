@@ -104,6 +104,7 @@ def _record(out: Dict[str, Any]) -> Dict[str, Any]:
         "transcript": out.get("transcript", ""),
         "language": out.get("language", "unknown"),
         "transcript_harm": float(out.get("transcript_harm_score", 0.0)),
+        "legacy": "transcript_harm_score" not in out,
         "harm_score": float(out.get("harm_score", 0.0)),
         "agitation": float(feats.get("agitation", 0.0)),
         "duration": float(feats.get("duration", 0.0)),
@@ -172,7 +173,10 @@ def run_eval(
         for n, rows in scored.items()
     }
 
-    for variant in ("transcript_only", "full", "old_blend"):
+    legacy = any(r["rec"].get("legacy") for rows in ok.values() for r in rows)
+    if legacy:
+        print("[audio_eval] older AudioEncoder (no transcript score): reporting its own score only ('full'); the transcript_only / old_blend rows need the updated encoder.")
+    for variant in ("full",) if legacy else ("transcript_only", "full", "old_blend"):
         result: Dict[str, Any] = {}
         y_val = [r["label"] for r in ok.get("val", [])]
         p_val = [score_variants(r["rec"], w_t, w_a)[variant] for r in ok.get("val", [])]
@@ -254,7 +258,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     language = None if args.language == "auto" else args.language
     from encoders.audio_encoder import AudioEncoder
 
-    enc = AudioEncoder(whisper_model=args.whisper_model, language=language)
+    try:
+        enc = AudioEncoder(whisper_model=args.whisper_model, language=language)
+    except TypeError:  # older encoder without the language option
+        print("[audio_eval] this AudioEncoder has no language option; Whisper will auto-detect.")
+        enc = AudioEncoder(whisper_model=args.whisper_model)
     prefix = f"{args.whisper_model}|{language}|{args.variant}"
     cache_path = os.path.join(args.out_dir, f"audio_cache_{args.whisper_model}_{language or 'auto'}_{args.variant.split()[0].lower()}.json")
 
