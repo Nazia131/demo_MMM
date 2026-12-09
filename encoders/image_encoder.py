@@ -191,6 +191,47 @@ class ImageEncoder:
         return out
 
     # ------------------------------------------------------------------ encode
+    def _categorize(self, probs: List[float]) -> Dict[str, Any]:
+        """Pool CLIP's softmax per policy category.
+
+        Each category has several paraphrase prompts and the softmax splits one
+        image's probability between them: a gun photo can give six weapon
+        prompts ~0.15 each, so no single prompt clears ``image_harmful_min_confidence``
+        and the image was scored 0 ("safe").  The category's total probability
+        is the evidence, so it is summed before the threshold is applied.
+
+        Returns ``top_category/top_mass/top_prompt/top_is_harmful`` for the best
+        category overall, the harmful ``concepts`` above the threshold
+        (best-first, one per category, with that category's best prompt), and
+        ``harm_score`` (the largest of them, or 0.0).
+        """
+        mass: Dict[str, float] = {}
+        best: Dict[str, int] = {}
+        for i, (c, p) in enumerate(zip(self._concepts, probs, strict=True)):
+            name = c["category"]
+            mass[name] = mass.get(name, 0.0) + float(p)
+            if name not in best or p > probs[best[name]]:
+                best[name] = i
+        harmful = {c["category"] for c in self._concepts if c["harmful"]}
+        top = max(mass, key=lambda k: mass[k])
+        concepts = sorted(
+            (
+                {"category": k, "prompt": self._concepts[best[k]]["prompt"], "confidence": m}
+                for k, m in mass.items()
+                if k in harmful and m > self._min_conf
+            ),
+            key=lambda c: c["confidence"],
+            reverse=True,
+        )
+        return {
+            "top_category": top,
+            "top_mass": mass[top],
+            "top_prompt": self._concepts[best[top]]["prompt"],
+            "top_is_harmful": top in harmful and mass[top] > self._min_conf,
+            "concepts": concepts,
+            "harm_score": concepts[0]["confidence"] if concepts else 0.0,
+        }
+
     def encode(self, image: Any) -> Dict[str, Any]:
         """Zero-shot classify ``image`` against all policy visual concepts.
 
@@ -235,11 +276,11 @@ class ImageEncoder:
 
         base_embedding = to_fixed_dim(img_features.squeeze(0).detach().cpu().tolist())
 
-        # Identify the overall top concept.
-        top_i = max(range(len(probs)), key=lambda i: probs[i])
-        top_concept = self._concepts[top_i]
-        top_score = float(probs[top_i])
-        top_is_harmful = bool(top_concept["harmful"]) and top_score > self._min_conf
+        # Pool the softmax per policy category (see ``_categorize``).
+        cat = self._categorize(probs)
+        top_score = float(cat["top_mass"])
+        top_is_harmful = bool(cat["top_is_harmful"])
+        top_concept = {"category": cat["top_category"], "prompt": cat["top_prompt"]}
 
         # --- Build the element -----------------------------------------------
         # ONE node per image.  Earlier versions also emitted a second,
@@ -250,18 +291,9 @@ class ImageEncoder:
         # prompt CLIP matched) and its policy classification (the category) now
         # live on the same node.  Any further harmful concepts that clear the
         # threshold are listed under ``concepts`` rather than becoming nodes.
-        concepts: List[Dict[str, Any]] = [
-            {
-                "category": concept["category"],
-                "prompt": concept["prompt"],
-                "confidence": float(prob),
-            }
-            for concept, prob in zip(self._concepts, probs)
-            if concept["harmful"] and prob > self._min_conf
-        ]
-        concepts.sort(key=lambda c: c["confidence"], reverse=True)
-        # Unchanged definition: highest harmful-concept score above the threshold.
-        harm_score = concepts[0]["confidence"] if concepts else 0.0
+        concepts: List[Dict[str, Any]] = cat["concepts"]
+        # Highest harmful-CATEGORY probability above the threshold.
+        harm_score = cat["harm_score"]
 
         elements: List[Dict[str, Any]] = [
             {
