@@ -260,6 +260,8 @@
     "pattern_similarity_weight": 0.3,
     "co_occurrence_window": 2,
     "acoustic_agitation_sigma_ratio": 1.0,
+    "acoustic_pitch_fmin_hz": 65.0,
+    "acoustic_pitch_fmax_hz": 600.0,
     "ocr_min_confidence": 0.3,
     "ocr_min_chars": 3
   },
