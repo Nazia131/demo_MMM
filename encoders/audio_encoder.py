@@ -143,8 +143,14 @@ class AudioEncoder:
         # Zero-crossing rate (noisiness proxy).
         zcr = float(np.mean(librosa.feature.zero_crossing_rate(y=y)))
         # Tempo (rhythmic intensity proxy).
+        # ``librosa.beat.tempo`` was removed in librosa 1.0; the function now
+        # lives in ``librosa.feature.rhythm``.  Fall back for older installs.
         try:
-            tempo = float(np.atleast_1d(librosa.beat.tempo(y=y, sr=sr))[0])
+            try:
+                from librosa.feature.rhythm import tempo as _tempo
+            except ImportError:
+                _tempo = librosa.beat.tempo
+            tempo = float(np.atleast_1d(_tempo(y=y, sr=sr))[0])
         except Exception:
             tempo = 0.0
 
