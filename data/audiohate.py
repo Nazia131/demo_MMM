@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from collections import Counter
 from typing import Dict, List
 
@@ -47,6 +48,25 @@ def _version_from_path(rel_path: str) -> str | None:
         if "process" in part:
             return "processed"
     return None
+
+
+_NAME_RE = re.compile(r"^([A-Za-z]+\d+)_s(\d+)$")  # e.g. h3_s64 -> speaker/batch "h3", sentence 64
+
+
+def group_key(item_id: str, label: int, mode: str = "sentence") -> str:
+    """Key used to keep related clips on the same side of a train/test split.
+
+    ``clip``     every clip is its own group (plain random split).
+    ``sentence`` clips sharing a class and sentence number (h1_s64, h2_s64, ...)
+                 stay together, so the same sentence read by different speakers
+                 cannot appear in both train and test.  Names that do not match
+                 the ``<speaker>_s<number>`` pattern fall back to per-clip groups.
+    """
+    if mode == "clip":
+        return item_id
+    stem = os.path.splitext(os.path.basename(item_id))[0]
+    m = _NAME_RE.match(stem)
+    return f"{label}:s{m.group(2)}" if m else item_id
 
 
 def discover(data_dir: str, version: str = "processed") -> List[Dict]:

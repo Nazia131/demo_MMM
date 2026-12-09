@@ -185,8 +185,24 @@ def _candidates(seed: int) -> Dict[str, Any]:
     }
 
 
-def split_indices(y: np.ndarray, seed: int) -> Dict[str, np.ndarray]:
+def split_indices(y: np.ndarray, seed: int, groups: Optional[Sequence[str]] = None) -> Dict[str, np.ndarray]:
+    """Stratified 70/15/15 split; with ``groups``, whole groups stay together."""
     from sklearn.model_selection import train_test_split
+
+    if groups is not None:
+        rng = np.random.default_rng(seed)
+        out: Dict[str, List[int]] = {"train": [], "val": [], "test": []}
+        for lab in (0, 1):
+            gs = sorted({g for g, yy in zip(groups, y) if yy == lab})
+            rng.shuffle(gs)
+            n_tr, n_va = int(round(0.70 * len(gs))), int(round(0.15 * len(gs)))
+            parts = {"train": gs[:n_tr], "val": gs[n_tr:n_tr + n_va], "test": gs[n_tr + n_va:]}
+            for name, members in parts.items():
+                keep = set(members)
+                out[name] += [i for i, (g, yy) in enumerate(zip(groups, y)) if yy == lab and g in keep]
+        if not all(out.values()):
+            raise SystemExit("Grouped split left an empty train/val/test set; use --group-by clip or more data.")
+        return {k: np.array(sorted(v)) for k, v in out.items()}
 
     idx = np.arange(len(y))
     tr, rest = train_test_split(idx, test_size=0.30, stratify=y, random_state=seed)
@@ -215,14 +231,20 @@ def suggest_sigma_ratio(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     return out
 
 
-def train(rows: List[Dict[str, Any]], out_dir: str, seed: int = 42) -> Dict[str, Any]:
+def train(rows: List[Dict[str, Any]], out_dir: str, seed: int = 42, group_by: str = "clip") -> Dict[str, Any]:
     import joblib
+
+    from data.audiohate import group_key
 
     y = np.array([r["label"] for r in rows])
     if len(rows) < 20 or len(set(y.tolist())) < 2:
         raise SystemExit(f"Need >= 20 clips from both classes to train (have {len(rows)}).")
-    splits = split_indices(y, seed)
+    groups = None if group_by == "clip" else [group_key(r["id"], r["label"], group_by) for r in rows]
+    if groups is not None:
+        print(f"[train_audio] grouped split by {group_by}: {len(set(groups))} groups for {len(rows)} clips")
+    splits = split_indices(y, seed, groups)
     report: Dict[str, Any] = {
+        "group_by": group_by,
         "n_clips": len(rows),
         "n_train": int(len(splits["train"])), "n_val": int(len(splits["val"])), "n_test": int(len(splits["test"])),
         "no_speech_clips": int(sum(1 for r in rows if not r["has_speech"])),
@@ -288,6 +310,8 @@ def main() -> None:
     p.add_argument("--cache", default=None, help="Feature cache (jsonl). Default depends on whisper model.")
     p.add_argument("--out-dir", default=_OUT_DIR)
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--group-by", default="sentence", choices=("sentence", "clip"),
+                   help="sentence: keep clips of the same sentence in one split (no leakage). clip: plain random split.")
     p.add_argument("--train-only", action="store_true", help="Skip extraction, use the cache as is.")
     p.add_argument("--extract-only", action="store_true", help="Only fill the cache.")
     p.add_argument("--inspect", type=int, default=0, metavar="N",
@@ -322,7 +346,7 @@ def main() -> None:
         rows = extract_features(items, AudioEncoder(whisper_model=args.whisper_model), cache_path)
     if args.extract_only:
         return
-    train(rows, args.out_dir, args.seed)
+    train(rows, args.out_dir, args.seed, args.group_by)
 
 
 if __name__ == "__main__":

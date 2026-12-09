@@ -35,6 +35,26 @@ def test_discover_handles_real_folder_names(tmp_path):
     assert sorted(it["label"] for it in items) == [0, 1]
 
 
+def test_grouped_split_keeps_a_sentence_together():
+    from data.audiohate import group_key
+
+    ids, labels = [], []
+    for lab, cls in ((1, "Hate"), (0, "Non-Hate")):
+        for s in range(1, 41):
+            for spk in ("h1", "h2", "h3"):
+                ids.append(f"x/{cls}/{spk}_s{s}.wav")
+                labels.append(lab)
+    y = np.array(labels)
+    groups = [group_key(i, l) for i, l in zip(ids, labels)]
+    splits = train_audio.split_indices(y, seed=3, groups=groups)
+    where = {}
+    for name, idx in splits.items():
+        for i in idx:
+            assert where.setdefault(groups[i], name) == name  # one split per sentence
+    assert sum(len(v) for v in splits.values()) == len(ids)
+    assert all(len(v) > 0 for v in splits.values())
+
+
 class _StubEncoder:
     """Hate clips get higher transcript_harm / pitch_cov, with noise."""
 
