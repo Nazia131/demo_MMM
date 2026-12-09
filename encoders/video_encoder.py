@@ -284,7 +284,7 @@ class VideoEncoder:
         harm_score = 0.0
 
         # --- Per-frame CLIP visual elements ---------------------------------
-        for frame, ts in zip(frames, timestamps):
+        for frame, ts in zip(frames, timestamps, strict=True):
             try:
                 frame_result = self._image_encoder.encode(frame)
             except Exception as exc:

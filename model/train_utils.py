@@ -259,7 +259,7 @@ def stratified_group_split(
     total_pos = sum(int(l) == 1 for l in labels)
     tgt_n = [f * total for f in fractions]
     tgt_pos = [f * total_pos for f in fractions]
-    tgt_neg = [a - b for a, b in zip(tgt_n, tgt_pos)]
+    tgt_neg = [a - b for a, b in zip(tgt_n, tgt_pos, strict=True)]
     cur_pos, cur_neg = [0] * n_split, [0] * n_split
     parts: List[List[int]] = [[] for _ in range(n_split)]
 

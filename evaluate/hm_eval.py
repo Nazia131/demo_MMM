@@ -96,7 +96,7 @@ def _sample_row(i: int, dev: Dict[str, Any], prob: float, pred: int, cfg: Dict[s
     image_score = float(harm_conc[top])
 
     patterns: List[str] = []
-    for label, p in zip(meta["tox_labels"], tox):
+    for label, p in zip(meta["tox_labels"], tox, strict=True):
         cat = meta["tox_label_to_category"].get(label)
         if p >= cfg["tox_threshold"] and cat and cat not in patterns:
             patterns.append(f"text:{cat}")

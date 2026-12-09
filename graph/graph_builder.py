@@ -340,7 +340,7 @@ class ContentCompositionGraphBuilder:
         ]
         # Sort by timestamp; stable on the original index for ties.
         timed.sort(key=lambda pair: (float(pair[1]), pair[0]))
-        for (src, _), (dst, _) in zip(timed, timed[1:]):
+        for (src, _), (dst, _) in zip(timed, timed[1:], strict=False):
             edge_map[(src, dst)] = etype
 
     @staticmethod

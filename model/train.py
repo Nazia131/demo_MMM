@@ -191,8 +191,8 @@ def _split_with_dev_holdout(dataset: List[Any], seed: int = 42) -> Dict[str, Lis
     """train/val (85/15, grouped, stratified) from TRAIN graphs only; the dev
     graphs become ``test``. Falls back to the 70/15/15 split when there is no dev."""
     is_dev = [bool(getattr(g, "is_dev", None) is not None and int(g.is_dev.view(-1)[0])) for g in dataset]
-    dev = [g for g, d in zip(dataset, is_dev) if d]
-    tr_all = [g for g, d in zip(dataset, is_dev) if not d]
+    dev = [g for g, d in zip(dataset, is_dev, strict=True) if d]
+    tr_all = [g for g, d in zip(dataset, is_dev, strict=True) if not d]
     if not dev:
         return _split_dataset(tr_all, seed)
     labels = [int(g.y.view(-1)[0]) for g in tr_all]

@@ -78,7 +78,7 @@ def test_split_is_deterministic():
     _, _, texts, y, md5 = _fake_rows(200, 2)
     a = fu.split_train_val(y, texts, md5, seed=5)
     b = fu.split_train_val(y, texts, md5, seed=5)
-    assert all((x == z).all() for x, z in zip(a, b))
+    assert all((x == z).all() for x, z in zip(a, b, strict=True))
 
 
 def test_best_threshold_not_degenerate():

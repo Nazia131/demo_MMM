@@ -256,7 +256,7 @@ class ImageEncoder:
                 "prompt": concept["prompt"],
                 "confidence": float(prob),
             }
-            for concept, prob in zip(self._concepts, probs)
+            for concept, prob in zip(self._concepts, probs, strict=True)
             if concept["harmful"] and prob > self._min_conf
         ]
         concepts.sort(key=lambda c: c["confidence"], reverse=True)

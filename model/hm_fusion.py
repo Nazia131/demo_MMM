@@ -194,7 +194,7 @@ def calibration_table(y_true: Sequence[int], y_prob: Sequence[float], bins: int 
     p = np.asarray(y_prob, dtype=float)
     edges = np.linspace(0.0, 1.0, bins + 1)
     rows, ece = [], 0.0
-    for lo, hi in zip(edges[:-1], edges[1:]):
+    for lo, hi in zip(edges[:-1], edges[1:], strict=True):
         m = (p >= lo) & ((p < hi) if hi < 1.0 else (p <= hi))
         if not m.any():
             continue

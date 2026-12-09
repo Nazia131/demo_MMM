@@ -98,7 +98,7 @@ class ReportGenerator:
             return {}
         ids = shap_result.get("node_ids", [])
         scores = shap_result.get("node_scores", [])
-        return {str(i): float(s) for i, s in zip(ids, scores)}
+        return {str(i): float(s) for i, s in zip(ids, scores, strict=False)}
 
     def _select_elements(
         self,

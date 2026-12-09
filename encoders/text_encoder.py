@@ -150,7 +150,7 @@ class TextEncoder:
         with torch.no_grad():
             logits = self._tox_model(**enc).logits.squeeze(0)  # [6]
         probs = torch.sigmoid(logits).detach().cpu().tolist()
-        return {label: float(p) for label, p in zip(self._tox_labels, probs)}
+        return {label: float(p) for label, p in zip(self._tox_labels, probs, strict=True)}
 
     # ------------------------------------------------------- learned-fusion API
     @property
