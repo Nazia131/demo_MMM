@@ -39,9 +39,13 @@ def _label_from_path(rel_path: str) -> int | None:
 
 
 def _version_from_path(rel_path: str) -> str | None:
+    # Real folder names look like "Raw Data" / "Processed Data", so match on
+    # substrings rather than exact names.
     for part in _parts(rel_path)[:-1]:
-        if part in ("raw", "processed"):
-            return part
+        if "raw" in part:
+            return "raw"
+        if "process" in part:
+            return "processed"
     return None
 
 
@@ -85,9 +89,18 @@ def main() -> None:
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--version", default="processed", choices=("processed", "raw", "any"))
     args = parser.parse_args()
+    everything = discover(args.data_dir, "any")
+    by_version = Counter((it["version"], it["label"]) for it in everything)
+    print("all clips found, by (version, label):")
+    for (ver, lab), n in sorted(by_version.items(), key=str):
+        print(f"  version={ver} {'hate' if lab else 'non_hate'}: {n}")
+    stems = Counter(os.path.splitext(os.path.basename(it["id"]))[0] for it in everything)
+    dup = sum(1 for n in stems.values() if n > 1)
+    print(f"file names that appear more than once (likely raw/processed twins): {dup}")
+
     items = discover(args.data_dir, args.version)
     counts = Counter(it["label"] for it in items)
-    print(f"clips={len(items)} hate={counts.get(1, 0)} non_hate={counts.get(0, 0)} (version={args.version})")
+    print(f"\nselected version={args.version}: clips={len(items)} hate={counts.get(1, 0)} non_hate={counts.get(0, 0)}")
     for it in items[:3]:
         print("  e.g.", it["id"], "->", "hate" if it["label"] else "non_hate")
 

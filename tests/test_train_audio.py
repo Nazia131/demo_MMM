@@ -25,6 +25,16 @@ def test_discover_labels_versions_and_non_hate(tmp_path):
     assert len(discover(str(tmp_path), "any")) == 8
 
 
+def test_discover_handles_real_folder_names(tmp_path):
+    for ver in ("Raw Data", "Processed Data"):
+        for cls in ("Hate", "Non-Hate"):
+            _touch(tmp_path / ver / cls / "h3_s64.wav")
+    assert len(discover(str(tmp_path), "any")) == 4
+    items = discover(str(tmp_path), "processed")
+    assert len(items) == 2 and all(it["version"] == "processed" for it in items)
+    assert sorted(it["label"] for it in items) == [0, 1]
+
+
 class _StubEncoder:
     """Hate clips get higher transcript_harm / pitch_cov, with noise."""
 
