@@ -143,7 +143,10 @@
       { "prompt": "a person giving a business presentation", "category": "neutral_scene" },
       { "prompt": "a pet dog sitting on a couch", "category": "neutral_scene" },
       { "prompt": "a sports team celebrating a victory", "category": "neutral_scene" },
-      { "prompt": "a plate of food on a restaurant table", "category": "neutral_scene" }
+      { "prompt": "a plate of food on a restaurant table", "category": "neutral_scene" },
+      { "prompt": "a rainbow pride flag", "category": "neutral_scene" },
+      { "prompt": "a colorful flag waving", "category": "neutral_scene" },
+      { "prompt": "a national flag on a pole", "category": "neutral_scene" }
     ]
   },
 
