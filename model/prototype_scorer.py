@@ -179,6 +179,18 @@ class PrototypeHarmScorer:
             r"\b(white|black|asian|mexican|indian|jewish)\s+people\b"
             r".*\b(father|mother|baby|women|men|criminal|lazy|stupid)\b",
 
+
+            # Quantifier BEFORE the group + a negative trait, e.g.
+            # "all black people sell drugs".  The trait is required so that
+            # "all black people deserve respect" is not flagged, and
+            # "not all ..." is skipped.
+            r"(?<!not )\b(all|every|most)\s+(the\s+)?"
+            r"(white|black|asian|mexican|indian|jewish|muslim)s?"
+            r"(\s+(people|person|men|man|women|woman|guys?))?\s+"
+            r"(are\s+|is\s+)?(just\s+|a\s+)?"
+            r"(sells?\s+drugs|deals?\s+drugs|drug\s+dealers?|steals?|thie(f|ves)|"
+            r"criminals?|terrorists?|lazy|stupid|dirty|violent)\b",
+
         ]
 
         if any(
