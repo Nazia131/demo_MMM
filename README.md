@@ -72,9 +72,8 @@ demo_MMM/
 ├── api/app.py                # FastAPI service (POST /analyze, GET /health)
 ├── data/
 │   ├── download_datasets.py  # Facebook Hateful Memes / UCF-Crime instructions
-│   ├── download_hm.py        # community Hugging Face mirror of Facebook Hateful Memes
-│   ├── prepare_harmeme.py    # MemeLens HarMeme-COVID -> CHEM jsonl layout
-│   ├── dataset_info.py       # tells you which dataset a data folder holds
+│   ├── download_hm.py        # unofficial Hugging Face mirror of Facebook Hateful Memes
+│   ├── dataset_info.py       # checks a data folder looks like Facebook Hateful Memes
 │   ├── create_synthetic_demo.py
 │   └── preprocess/{hateful_memes.py, ucf_crime.py}   # loaders
 ├── encoders/                 # per-modality decomposition into typed elements
@@ -97,7 +96,6 @@ demo_MMM/
 ├── policy/policy_config.json # SINGLE SOURCE OF TRUTH
 ├── static/index.html         # demo front end
 ├── tests/                    # pytest suite (pure-Python parts)
-├── docs/                     # notes that are not part of the how-to (see docs/README)
 ├── utils/                    # config, embeddings, text context
 ├── requirements.txt
 └── README.md
@@ -135,44 +133,37 @@ export PYTHONPATH="$PWD:$PYTHONPATH"   # or run modules with `python -m`
 
 ## 2. Datasets
 
-CHEM's meme pipeline reads `train.jsonl` / `dev.jsonl` / `test.jsonl` plus an
-`img/` folder (`{id, img, text, label}`, label 0/1). **Two different datasets can
-fill that layout, and the default folder name `data/hateful_memes` is used for
-both**, so the folder name does not tell you which one you have. Run this first:
+### Facebook Hateful Memes (the only meme dataset CHEM uses)
+
+Binary, multimodal task (hateful / not hateful): about 8,500 train memes and 500
+`dev_seen`. The data goes in `data/hateful_memes/`:
+
+```
+data/hateful_memes/
+├── img/                 # *.png meme images
+├── train.jsonl          # {id, img, text, label}
+├── dev.jsonl            # copy of dev_seen.jsonl
+└── test.jsonl           # copy of test_seen.jsonl (optional)
+```
+
+Get it in one of two ways:
+
+```bash
+# Official route (licence-gated): prints exact manual instructions
+python3 -m data.download_datasets --dataset hateful_memes --target-dir data/hateful_memes
+
+# Unofficial Hugging Face mirror (check its licence): downloads and creates dev.jsonl / test.jsonl
+python3 data/download_hm.py
+```
+
+Then confirm the folder is what you expect (reads only the jsonl files):
 
 ```bash
 python3 -m data.dataset_info --data-dir data/hateful_memes
 ```
 
-| | Facebook Hateful Memes | HarMeme (COVID-19 memes) |
-|---|---|---|
-| Task | hateful / not hateful | harmful / not (3 harm levels collapsed to binary) |
-| Size | about 8,500 train, 500 dev_seen | about 3,000 train, about 175 dev, 354 test |
-| How to get it | `python3 -m data.download_datasets --dataset hateful_memes` (licence-gated; prints instructions) or `python3 data/download_hm.py` (unofficial Hugging Face mirror, check its licence) | MemeLens, then `data.prepare_harmeme` (below) |
-| Loader | `data/preprocess/hateful_memes.py` | same loader, after conversion |
-
-Use a separate `--data-dir` per dataset (for example `data/fb_hateful_memes` and
-`data/harmeme`) so cached features and models never mix. Every training and
-evaluation command takes `--data-dir`. **Always state the dataset next to any
-number you report.**
-
-### HarMeme via MemeLens
-
-Download only the `Harmful_Covid_en__HarMeme` folder of
-[QCRI/MemeLens](https://huggingface.co/datasets/QCRI/MemeLens) (CC-BY-NC-4.0),
-then convert it:
-
-```bash
-pip install huggingface_hub pyarrow pandas
-python3 -c "from huggingface_hub import snapshot_download as d; d('QCRI/MemeLens', repo_type='dataset', allow_patterns=['Harmful_Covid_en__HarMeme/*'], local_dir='memelens_harmeme')"
-python3 -m data.prepare_harmeme --src memelens_harmeme/Harmful_Covid_en__HarMeme --out-dir data/harmeme --positive any
-```
-
-`--positive any` makes `partially-harmful` and `very-harmful` positive (about
-35 % positive); `--positive very` keeps only `very-harmful`. Delete
-`<data-dir>/.cache/` after re-running the conversion, because cached features
-were built from the old labels. HarMeme scores are not comparable with Facebook
-Hateful Memes scores.
+Always delete `data/hateful_memes/.cache/` if you replace the data, because
+cached features are built from whatever was there before.
 
 ### UCF-Crime (video anomaly evaluation)
 
@@ -322,16 +313,13 @@ requests that contain **both** a caption and an image (`inference_mode =
 learned_fusion`); everything else, and any load failure, falls back to the
 deterministic prototype. Bundles are pickle files: only load ones you trained.
 
-**Results.** The numbers from the earlier run are kept in
-[`docs/results_unverified.md`](docs/results_unverified.md) because it is not
-recorded which dataset they were produced on. Re-run the three commands above
-with an explicit `--data-dir` and report the output together with the output of
-`python3 -m data.dataset_info`.
+**Results.** None are recorded here yet: re-run the three commands above on
+Facebook Hateful Memes and report the printed output.
 
 Notes for reading any run:
 
-- A dev split of a few hundred memes is noisy (about +/-7 points of accuracy), so
-  models within a few points of each other are statistically indistinguishable.
+- The 500-meme dev split is noisy (about +/-4 points of accuracy), so models
+  within a few points of each other are statistically indistinguishable.
 - GAT metrics from `model.train` use a different split and must not be compared
   with the fusion table.
 - Dev is used once. Iterate with `model.hm_fusion train --cv-folds 5`, not with dev.
