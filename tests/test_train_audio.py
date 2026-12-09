@@ -67,3 +67,5 @@ def test_extract_cache_resume_and_train(tmp_path):
     assert (tmp_path / "out" / "audio_clf.joblib").exists()
     assert report["feature_sets"]["all"]["test"]["auc"] > 0.7
     assert "suggested_acoustic_agitation_sigma_ratio" in report["acoustic_calibration"]
+    assert {"tfidf_only", "tfidf_plus_all"} <= set(report["feature_sets"])
+    assert report["saved_feature_set"] in report["feature_sets"]

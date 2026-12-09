@@ -40,6 +40,44 @@ FEATURE_SETS = {
     "acoustic_only": ACOUSTIC,
     "all": TRANSCRIPT + ACOUSTIC,
 }
+# Sets that learn from the transcript *words* (TF-IDF) instead of only the
+# zero-shot toxic-bert score; the listed columns are extra numeric inputs.
+TEXT_SETS = {
+    "tfidf_only": [],
+    "tfidf_plus_all": ["transcript_harm"] + ACOUSTIC,
+}
+
+
+class TextAcousticModel:
+    """TF-IDF on the transcript (+ optional scaled numeric features) -> logistic regression."""
+
+    def __init__(self, numeric_cols: Sequence[str] = (), C: float = 1.0):
+        self.numeric_cols = list(numeric_cols)
+        self.C = C
+
+    def _design(self, rows, fit: bool):
+        from scipy.sparse import csr_matrix, hstack
+
+        texts = [r["transcript"] for r in rows]
+        parts = [self.vec.fit_transform(texts) if fit else self.vec.transform(texts)]
+        if self.numeric_cols:
+            num = _matrix(rows, self.numeric_cols)
+            parts.append(csr_matrix(self.scaler.fit_transform(num) if fit else self.scaler.transform(num)))
+        return hstack(parts).tocsr()
+
+    def fit(self, rows, y):
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.preprocessing import StandardScaler
+
+        self.vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True)
+        self.scaler = StandardScaler()
+        self.clf = LogisticRegression(max_iter=2000, class_weight="balanced", C=self.C)
+        self.clf.fit(self._design(rows, True), y)
+        return self
+
+    def predict_proba(self, rows):
+        return self.clf.predict_proba(self._design(rows, False))
 
 
 # --------------------------------------------------------------------------- #
@@ -190,11 +228,22 @@ def train(rows: List[Dict[str, Any]], out_dir: str, seed: int = 42) -> Dict[str,
         "no_speech_clips": int(sum(1 for r in rows if not r["has_speech"])),
         "feature_sets": {},
     }
-    best_all = None
-    for set_name, cols in FEATURE_SETS.items():
-        X = _matrix(rows, cols)
+    if len(splits["test"]) < 200:
+        print(f"[train_audio] WARNING: only {len(splits['test'])} test clips, so each clip moves accuracy by "
+              f"{100 / len(splits['test']):.1f} points. Treat these numbers as noisy until you run the full set.")
+    best = None
+    all_sets = [(n, c, False) for n, c in FEATURE_SETS.items()] + [(n, c, True) for n, c in TEXT_SETS.items()]
+    for set_name, cols, is_text in all_sets:
+        if is_text:
+            X = np.empty(len(rows), dtype=object)
+            for i, r in enumerate(rows):
+                X[i] = r
+            candidates = {"tfidf_logreg": TextAcousticModel(cols)}
+        else:
+            X = _matrix(rows, cols)
+            candidates = _candidates(seed)
         fitted = {}
-        for model_name, model in _candidates(seed).items():
+        for model_name, model in candidates.items():
             model.fit(X[splits["train"]], y[splits["train"]])
             pv = model.predict_proba(X[splits["val"]])[:, 1]
             fitted[model_name] = (model, _metrics(y[splits["val"]], pv, 0.5)["auc"], pv)
@@ -206,13 +255,16 @@ def train(rows: List[Dict[str, Any]], out_dir: str, seed: int = 42) -> Dict[str,
         report["feature_sets"][set_name] = res
         print(f"[train_audio] {set_name:16s} {name:7s} test acc={res['test']['accuracy']:.3f} "
               f"f1={res['test']['f1']:.3f} auc={res['test']['auc']:.3f} thr={thr:.2f}")
-        if set_name == "all":
-            best_all = (model, cols, thr)
+        if best is None or val_auc > best[3]:
+            best = (model, cols, thr, val_auc, set_name)
     report["acoustic_calibration"] = suggest_sigma_ratio(rows)
 
     os.makedirs(out_dir, exist_ok=True)
-    model, cols, thr = best_all
-    joblib.dump({"model": model, "columns": cols, "threshold": thr}, os.path.join(out_dir, "audio_clf.joblib"))
+    model, cols, thr, _auc, best_set = best
+    report["saved_feature_set"] = best_set
+    print(f"[train_audio] saving the feature set with the best validation AUC: {best_set}")
+    joblib.dump({"model": model, "columns": cols, "threshold": thr, "feature_set": best_set},
+                os.path.join(out_dir, "audio_clf.joblib"))
     with open(os.path.join(out_dir, "audio_report.json"), "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2)
     print(f"[train_audio] saved {os.path.join(out_dir, 'audio_clf.joblib')} and audio_report.json")
@@ -238,7 +290,21 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--train-only", action="store_true", help="Skip extraction, use the cache as is.")
     p.add_argument("--extract-only", action="store_true", help="Only fill the cache.")
+    p.add_argument("--inspect", type=int, default=0, metavar="N",
+                   help="Print N cached transcripts per class (with toxic-bert score) and exit.")
     args = p.parse_args()
+
+    if args.inspect:
+        path = args.cache or os.path.join(args.out_dir, f"audio_features_{args.whisper_model}.jsonl")
+        cached = list(_read_cache(path).values())
+        for lab, name in ((1, "HATE"), (0, "NON_HATE")):
+            group = [r for r in cached if r["label"] == lab]
+            hs = [r["transcript_harm"] for r in group]
+            print(f"\n=== {name}: {len(group)} clips, mean toxic-bert score "
+                  f"{np.mean(hs) if hs else 0:.3f}, empty transcripts {sum(not r['has_speech'] for r in group)}")
+            for r in group[: args.inspect]:
+                print(f"  [{r['transcript_harm']:.2f}] {r['transcript'][:160]!r}")
+        return
 
     cache_path = args.cache or os.path.join(args.out_dir, f"audio_features_{args.whisper_model}.jsonl")
     items = pick_subset(discover(args.data_dir, args.version), args.limit, args.seed)
