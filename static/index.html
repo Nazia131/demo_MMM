@@ -468,10 +468,10 @@ textarea#txt:focus{
 
 /* NEW CONTENT COMPOSITION GRAPH */
 
-.graph-card{min-height:300px}
+.graph-card{min-height:360px}
 
 .graph-wrap{
-  height:240px;
+  height:300px;
   width:100%;
   position:relative;
   display:flex;
@@ -482,7 +482,7 @@ textarea#txt:focus{
 canvas#graph{
   display:none;
   width:100%;
-  height:240px;
+  height:300px;
 }
 
 .graph-empty{
@@ -1013,21 +1013,48 @@ health();
 setInterval(health,8000);
 
 
-/* NEW CONTENT COMPOSITION GRAPH
-   Fixed hub-and-spoke design based on the reference image.
-*/
+/* CONTENT COMPOSITION GRAPH
+   Data-driven: draws the real nodes/edges returned by /analyze.
+   Node colour = modality, red ring = harmful signal,
+   edge colour/dash = edge type (matches graph/visualize_graph.py). */
+
+const GRAPH_H=300;
+const GRAPH_MAX_NODES=12;
+
+const GRAPH_MOD_COLORS={
+  text:'#617b9b', image:'#66866b', audio:'#a17e46',
+  video:'#827293', action:'#a9656c'
+};
+const GRAPH_MOD_ORDER=['text','image','audio','video','action'];
+
+const GRAPH_EDGE_STYLES={
+  co_occurrence:{color:'#a3a3a3',dash:[],label:'co-occurrence'},
+  semantic_reference:{color:'#617b9b',dash:[6,4],label:'semantic reference'},
+  temporal_sequence:{color:'#66866b',dash:[2,4],label:'temporal sequence'},
+  target_pointing:{color:'#d9822b',dash:[8,3,2,3],label:'target pointing'},
+  harmful_pattern:{color:'#c0392b',dash:[],label:'harmful pattern'}
+};
 
 function drawGraph(nodes,edges){
 
   const cv=document.getElementById('graph');
   const empty=document.getElementById('graph-empty');
 
+  nodes=Array.isArray(nodes)?nodes:[];
+  edges=Array.isArray(edges)?edges:[];
+
+  if(!nodes.length){
+    cv.style.display='none';
+    empty.style.display='flex';
+    empty.textContent='NO ELEMENTS DETECTED';
+    return;
+  }
+
   empty.style.display='none';
   cv.style.display='block';
 
   const width=Math.max(280,cv.parentElement.clientWidth);
-  const height=240;
-
+  const height=GRAPH_H;
   const dpr=window.devicePixelRatio||1;
 
   cv.width=width*dpr;
@@ -1036,237 +1063,252 @@ function drawGraph(nodes,edges){
   cv.style.height=height+'px';
 
   const ctx=cv.getContext('2d');
-
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,width,height);
 
-  /* Rounded rectangle helper */
+  /* Keep the most relevant nodes if there are too many */
 
-  function roundedRect(x,y,w,h,r,fill){
+  let shown=nodes.slice();
+  let hidden=0;
 
-    ctx.beginPath();
-
-    ctx.moveTo(x+r,y);
-    ctx.lineTo(x+w-r,y);
-    ctx.quadraticCurveTo(x+w,y,x+w,y+r);
-    ctx.lineTo(x+w,y+h-r);
-    ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
-    ctx.lineTo(x+r,y+h);
-    ctx.quadraticCurveTo(x,y+h,x,y+h-r);
-    ctx.lineTo(x,y+r);
-    ctx.quadraticCurveTo(x,y,x+r,y);
-
-    ctx.closePath();
-    ctx.fillStyle=fill;
-    ctx.fill();
+  if(shown.length>GRAPH_MAX_NODES){
+    shown.sort((a,b)=>
+      (b.harmful_signal?1:0)-(a.harmful_signal?1:0) ||
+      (b.confidence||0)-(a.confidence||0)
+    );
+    shown=shown.slice(0,GRAPH_MAX_NODES);
+    hidden=nodes.length-shown.length;
   }
 
+  /* Group by modality so related nodes sit next to each other */
 
-  /* Layout positions */
-
-  const cx=width/2;
-  const cy=119;
-
-  const centerW=112;
-  const centerH=48;
-
-  const pillW=Math.min(105,width*.29);
-  const pillH=43;
-
-  const top={x:cx-pillW/2,y:12};
-  const left={x:12,y:cy-pillH/2};
-  const right={x:width-pillW-12,y:cy-pillH/2};
-  const bottom={x:cx-pillW/2,y:height-pillH-10};
-
-  const center={
-    x:cx-centerW/2,
-    y:cy-centerH/2
+  const rank=m=>{
+    const i=GRAPH_MOD_ORDER.indexOf(m);
+    return i<0?GRAPH_MOD_ORDER.length:i;
   };
 
+  shown.sort((a,b)=>
+    rank(a.modality)-rank(b.modality) ||
+    (a.index||0)-(b.index||0)
+  );
 
-  /* Connecting lines */
+  /* Legend height depends on what is present */
 
-  ctx.beginPath();
+  const presentEdgeTypes=[...new Set(edges.map(e=>e.edge_type_name))]
+    .filter(n=>GRAPH_EDGE_STYLES[n]);
 
-  ctx.moveTo(cx,top.y+pillH);
-  ctx.lineTo(cx,center.y);
+  const legendH=presentEdgeTypes.length?30:8;
 
-  ctx.moveTo(left.x+pillW,left.y+pillH/2);
-  ctx.lineTo(center.x,left.y+pillH/2);
+  /* Circular layout in the remaining area */
 
-  ctx.moveTo(center.x+centerW,right.y+pillH/2);
-  ctx.lineTo(right.x,right.y+pillH/2);
+  const cx=width/2;
+  const cy=(height-legendH)/2+2;
+  const n=shown.length;
 
-  ctx.moveTo(cx,center.y+centerH);
-  ctx.lineTo(cx,bottom.y);
+  const radiusNode=n>8?15:18;
+  const rx=Math.max(40,width/2-radiusNode-52);
+  const ry=Math.max(40,(height-legendH)/2-radiusNode-16);
 
-  ctx.strokeStyle='#a99b99';
-  ctx.lineWidth=1.7;
-  ctx.stroke();
+  const pos={};
 
+  shown.forEach((nd,i)=>{
+    if(n===1){
+      pos[nd.index]={x:cx,y:cy};
+      return;
+    }
+    const ang=-Math.PI/2+(2*Math.PI*i)/n;
+    pos[nd.index]={
+      x:cx+rx*Math.cos(ang),
+      y:cy+ry*Math.sin(ang)
+    };
+  });
 
-  /* Modality pills */
+  /* Edges (harmful_pattern drawn last so it sits on top) */
 
-  function drawPill(x,y,label,bg,iconColor,type){
+  const visible=edges.filter(e=>pos[e.source]&&pos[e.target]);
 
-    roundedRect(x,y,pillW,pillH,22,bg);
+  const drawOrder=name=>name==='harmful_pattern'?1:0;
+  visible.sort((a,b)=>drawOrder(a.edge_type_name)-drawOrder(b.edge_type_name));
+
+  visible.forEach(e=>{
+
+    const st=GRAPH_EDGE_STYLES[e.edge_type_name]||
+      {color:'#888',dash:[]};
+
+    const a=pos[e.source];
+    const b=pos[e.target];
+
+    const dx=b.x-a.x;
+    const dy=b.y-a.y;
+    const dist=Math.hypot(dx,dy)||1;
+
+    const ux=dx/dist;
+    const uy=dy/dist;
+
+    /* Gentle curve so opposite edges do not overlap */
+
+    const bend=Math.min(24,dist*.12);
+    const mx=(a.x+b.x)/2-uy*bend;
+    const my=(a.y+b.y)/2+ux*bend;
+
+    const sx=a.x+ux*radiusNode;
+    const sy=a.y+uy*radiusNode;
+
+    /* End point stops at the node edge along the curve's end tangent */
+
+    const tx=b.x-mx;
+    const ty=b.y-my;
+    const tl=Math.hypot(tx,ty)||1;
+
+    const ex=b.x-(tx/tl)*(radiusNode+2);
+    const ey=b.y-(ty/tl)*(radiusNode+2);
+
+    const harmfulEdge=e.edge_type_name==='harmful_pattern';
 
     ctx.save();
+    ctx.globalAlpha=harmfulEdge?1:.75;
+    ctx.strokeStyle=st.color;
+    ctx.fillStyle=st.color;
+    ctx.lineWidth=harmfulEdge?2.4:1.3;
+    ctx.setLineDash(st.dash);
 
-    ctx.strokeStyle=iconColor;
-    ctx.fillStyle=iconColor;
-    ctx.lineWidth=1.7;
-    ctx.lineCap='round';
-    ctx.lineJoin='round';
+    ctx.beginPath();
+    ctx.moveTo(sx,sy);
+    ctx.quadraticCurveTo(mx,my,ex,ey);
+    ctx.stroke();
 
-    const ix=x+19;
-    const iy=y+pillH/2;
+    /* Arrow head */
 
-    /* Text icon */
+    ctx.setLineDash([]);
 
-    if(type==='text'){
+    const ah=7;
+    const ang=Math.atan2(ty,tx);
 
-      ctx.strokeRect(ix-6,iy-9,12,18);
-      ctx.beginPath();
-      ctx.moveTo(ix-3,iy-3);
-      ctx.lineTo(ix+3,iy-3);
-      ctx.moveTo(ix-3,iy+1);
-      ctx.lineTo(ix+3,iy+1);
-      ctx.stroke();
-    }
-
-    /* Image icon */
-
-    if(type==='image'){
-
-      ctx.strokeRect(ix-9,iy-8,18,16);
-
-      ctx.beginPath();
-      ctx.arc(ix-3,iy-3,2,0,Math.PI*2);
-      ctx.moveTo(ix-8,iy+6);
-      ctx.lineTo(ix-2,iy);
-      ctx.lineTo(ix+2,iy+4);
-      ctx.lineTo(ix+5,iy+1);
-      ctx.lineTo(ix+8,iy+5);
-      ctx.stroke();
-    }
-
-    /* Audio icon */
-
-    if(type==='audio'){
-
-      const heights=[5,11,17,10,14,7];
-
-      heights.forEach((h,i)=>{
-
-        const xx=ix-10+i*4;
-
-        ctx.beginPath();
-        ctx.moveTo(xx,iy-h/2);
-        ctx.lineTo(xx,iy+h/2);
-        ctx.stroke();
-      });
-    }
-
-    /* Video icon */
-
-    if(type==='video'){
-
-      ctx.beginPath();
-      ctx.arc(ix,iy,9,0,Math.PI*2);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(ix-2,iy-4);
-      ctx.lineTo(ix+4,iy);
-      ctx.lineTo(ix-2,iy+4);
-      ctx.closePath();
-      ctx.stroke();
-    }
+    ctx.beginPath();
+    ctx.moveTo(ex,ey);
+    ctx.lineTo(
+      ex-ah*Math.cos(ang-.45),
+      ey-ah*Math.sin(ang-.45)
+    );
+    ctx.lineTo(
+      ex-ah*Math.cos(ang+.45),
+      ey-ah*Math.sin(ang+.45)
+    );
+    ctx.closePath();
+    ctx.fill();
 
     ctx.restore();
+  });
+
+  /* Nodes */
+
+  shown.forEach(nd=>{
+
+    const p=pos[nd.index];
+    const col=GRAPH_MOD_COLORS[nd.modality]||'#9a9a9a';
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,radiusNode,0,Math.PI*2);
+    ctx.fillStyle=col;
+    ctx.fill();
+
+    ctx.lineWidth=nd.harmful_signal?3:1.2;
+    ctx.strokeStyle=nd.harmful_signal?'#c0392b':'#ffffff';
+    ctx.stroke();
+
+    /* Modality initial inside the node */
+
+    ctx.fillStyle='#ffffff';
+    ctx.font='bold 11px Arial';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(
+      (nd.modality||'?').charAt(0).toUpperCase(),
+      p.x,
+      p.y+.5
+    );
+
+    /* Label outside the ring, away from the centre */
+
+    let label=String(nd.label||nd.type||nd.id||'');
+
+    if(label.length>13)label=label.slice(0,12)+'…';
+
+    const away=Math.atan2(p.y-cy,p.x-cx);
+    const lx=p.x+Math.cos(away)*(radiusNode+4);
+    const ly=p.y+Math.sin(away)*(radiusNode+9);
 
     ctx.fillStyle='#302426';
-    ctx.font='13px Arial';
-    ctx.textAlign='left';
+    ctx.font='10.5px Arial';
+    ctx.textAlign=
+      Math.cos(away)>.35?'left':
+      Math.cos(away)<-.35?'right':'center';
     ctx.textBaseline='middle';
+    ctx.fillText(label,lx,ly);
+  });
 
-    ctx.fillText(label,x+34,y+pillH/2);
+  /* Legend: edge types actually present + overflow note */
+
+  ctx.font='10.5px Arial';
+  ctx.textBaseline='middle';
+  ctx.textAlign='left';
+
+  let lx0=10;
+  const ly0=height-12;
+
+  presentEdgeTypes
+    .sort((a,b)=>
+      Object.keys(GRAPH_EDGE_STYLES).indexOf(a)-
+      Object.keys(GRAPH_EDGE_STYLES).indexOf(b)
+    )
+    .forEach(name=>{
+
+      const st=GRAPH_EDGE_STYLES[name];
+
+      ctx.save();
+      ctx.strokeStyle=st.color;
+      ctx.lineWidth=2;
+      ctx.setLineDash(st.dash);
+      ctx.beginPath();
+      ctx.moveTo(lx0,ly0);
+      ctx.lineTo(lx0+18,ly0);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle='#514447';
+      ctx.fillText(st.label,lx0+22,ly0);
+
+      lx0+=22+ctx.measureText(st.label).width+12;
+    });
+
+  if(hidden>0){
+    ctx.fillStyle='#8a7a7c';
+    ctx.textAlign='right';
+    ctx.fillText(`+${hidden} more element${hidden>1?'s':''}`,width-10,ly0-16);
   }
 
+  /* Hover tooltip with the full element detail */
 
-  /* Draw modalities */
+  cv.onmousemove=ev=>{
 
-  drawPill(
-    top.x,top.y,
-    'Text',
-    '#e6eff9',
-    '#617b9b',
-    'text'
-  );
+    const r=cv.getBoundingClientRect();
+    const mx=ev.clientX-r.left;
+    const my=ev.clientY-r.top;
 
-  drawPill(
-    left.x,left.y,
-    'Image',
-    '#eaf1e5',
-    '#66866b',
-    'image'
-  );
+    const hit=shown.find(nd=>{
+      const p=pos[nd.index];
+      return Math.hypot(p.x-mx,p.y-my)<=radiusNode+2;
+    });
 
-  drawPill(
-    right.x,right.y,
-    'Audio',
-    '#f8efdf',
-    '#a17e46',
-    'audio'
-  );
-
-  drawPill(
-    bottom.x,bottom.y,
-    'Video',
-    '#eee8f4',
-    '#827293',
-    'video'
-  );
-
-
-  /* Central content node */
-
-  roundedRect(
-    center.x,
-    center.y,
-    centerW,
-    centerH,
-    24,
-    '#e8c9c7'
-  );
-
-  ctx.strokeStyle='#a66f6b';
-  ctx.lineWidth=1.5;
-  ctx.strokeRect(
-    center.x+23,
-    center.y+14,
-    12,
-    17
-  );
-
-  ctx.beginPath();
-  ctx.moveTo(center.x+26,center.y+19);
-  ctx.lineTo(center.x+32,center.y+19);
-  ctx.moveTo(center.x+26,center.y+23);
-  ctx.lineTo(center.x+32,center.y+23);
-  ctx.stroke();
-
-  ctx.fillStyle='#493537';
-  ctx.font='14px Arial';
-  ctx.textAlign='left';
-  ctx.textBaseline='middle';
-  ctx.fillText(
-    'Content',
-    center.x+43,
-    cy
-  );
-
+    cv.title=hit
+      ?[
+         `${hit.modality||'element'}: ${hit.full_label||hit.label||hit.id}`,
+         hit.confidence!=null?`confidence ${Number(hit.confidence).toFixed(2)}`:'',
+         hit.policy_category?`category ${hit.policy_category}`:'',
+         hit.harmful_signal?'harmful signal':''
+       ].filter(Boolean).join(' · ')
+      :'';
+  };
 }
 
 
@@ -1466,7 +1508,7 @@ function renderResult(d){
   });
 
 
-  /* New hub-and-spoke graph */
+  /* Content composition graph (real nodes/edges) */
 
   drawGraph(d.nodes,d.edges);
 
