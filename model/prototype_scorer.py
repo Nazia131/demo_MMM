@@ -733,9 +733,10 @@ class PrototypeHarmScorer:
 
         elif text_score >= self.strong_text_score:
 
-            # Unmistakable toxicity (e.g. a direct threat) must not be
-            # discounted just because no hand-written phrase matched.
-            text_evidence_score = text_score * 0.80
+            # Unmistakable toxicity (e.g. a direct threat) is used at full
+            # strength: no discount just because no hand-written phrase
+            # matched.
+            text_evidence_score = text_score
 
         else:
 
