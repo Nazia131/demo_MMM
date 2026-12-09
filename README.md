@@ -68,35 +68,35 @@ Standards, YouTube Community Guidelines, EU DSA), and every decision is
 ## Repository layout
 
 ```
-chem-final/
-├── data/                     # dataset download + preprocessing
-│   ├── download_datasets.py
-│   └── preprocess/{hateful_memes.py, ucf_crime.py}
+demo_MMM/
+├── api/app.py                # FastAPI service (POST /analyze, GET /health)
+├── data/
+│   ├── download_datasets.py  # Facebook Hateful Memes / UCF-Crime instructions
+│   ├── download_hm.py        # unofficial Hugging Face mirror of Facebook Hateful Memes
+│   ├── dataset_info.py       # checks a data folder looks like Facebook Hateful Memes
+│   ├── create_synthetic_demo.py
+│   └── preprocess/{hateful_memes.py, ucf_crime.py}   # loaders
 ├── encoders/                 # per-modality decomposition into typed elements
 │   ├── text_encoder.py       # RoBERTa + unitary/toxic-bert
 │   ├── image_encoder.py      # CLIP ViT-B/32 zero-shot vs config concepts
+│   ├── ocr_encoder.py        # EasyOCR: text embedded in images
 │   ├── audio_encoder.py      # Whisper transcript + librosa acoustics
 │   └── video_encoder.py      # VideoMAE actions + CLIP frames
-├── graph/                    # Content Composition Graph
-│   ├── edge_types.py
-│   ├── graph_builder.py      # → torch_geometric.data.Data + JSON node/edge list
-│   └── visualize_graph.py
-├── harm_pattern_library/     # mine → tag → build library.json
-│   ├── subgraph_miner.py     # frequent subgraph mining (gSpan-style / NetworkX)
-│   ├── pattern_tagger.py     # rule-based → policy clause
-│   └── library_builder.py
+├── graph/                    # Content Composition Graph (builder, edge types, plots)
+├── harm_pattern_library/     # mine -> tag -> build library.json
 ├── model/
 │   ├── gat_model.py          # CHEMGraphAttentionNetwork
-│   ├── harm_scorer.py        # inference + graph-similarity + dynamic fusion
-│   └── train.py              # Hateful Memes training, early stopping, W&B
-├── explainability/
-│   ├── shap_explainer.py     # SHAP GradientExplainer over the GAT
-│   ├── gnn_explainer.py      # PyG GNNExplainer minimal subgraph
-│   └── report_generator.py   # structured + human-readable rationale
+│   ├── train.py              # GAT training, early stopping, W&B
+│   ├── harm_scorer.py        # inference + graph similarity + dynamic fusion
+│   ├── prototype_scorer.py   # deterministic fallback scorer
+│   ├── hm_features.py        # feature extraction for the learned fusion head
+│   └── hm_fusion.py          # learned fusion classifiers + frozen bundles
+├── explainability/           # SHAP, GNNExplainer, rationale generator
+├── evaluate/                 # metrics, ablations, zero-shot, text/prototype/fusion evals
 ├── policy/policy_config.json # SINGLE SOURCE OF TRUTH
-├── evaluate/{metrics.py, zero_shot_eval.py, ablation_study.py}
-├── api/app.py                # FastAPI service
-├── utils/{config.py, embeddings.py}
+├── static/index.html         # demo front end
+├── tests/                    # pytest suite (pure-Python parts)
+├── utils/                    # config, embeddings, text context
 ├── requirements.txt
 └── README.md
 ```
@@ -125,60 +125,45 @@ A GPU is strongly recommended for training; inference runs on CPU.
 Always run commands **from the project root** so absolute imports resolve:
 
 ```bash
-cd chem-final
+cd demo_MMM
 export PYTHONPATH="$PWD:$PYTHONPATH"   # or run modules with `python -m`
 ```
 
 ---
 
-## 2. Download datasets
+## 2. Datasets
 
-### Facebook Hateful Memes (primary training set)
+### Facebook Hateful Memes (the only meme dataset CHEM uses)
 
-```bash
-python3 -m data.download_datasets --dataset hateful_memes --target-dir data/hateful_memes
-```
-
-The Hateful Memes dataset is released under terms that require accepting a
-license. If automated download is unavailable, the script prints exact manual
-instructions (via [facebookresearch/mmf](https://github.com/facebookresearch/mmf)
-and the DrivenData competition page). Expected extracted layout:
+Binary, multimodal task (hateful / not hateful): about 8,500 train memes and 500
+`dev_seen`. The data goes in `data/hateful_memes/`:
 
 ```
 data/hateful_memes/
 ├── img/                 # *.png meme images
 ├── train.jsonl          # {id, img, text, label}
-├── dev.jsonl
-└── test.jsonl
+├── dev.jsonl            # copy of dev_seen.jsonl
+└── test.jsonl           # copy of test_seen.jsonl (optional)
 ```
 
-### HarMeme via MemeLens (open alternative when Hateful Memes is unavailable)
-
-Download only the `Harmful_Covid_en__HarMeme` folder of
-[QCRI/MemeLens](https://huggingface.co/datasets/QCRI/MemeLens) (CC-BY-NC-4.0,
-a few thousand memes, not the full 29 GB repo), then convert it:
+Get it in one of two ways:
 
 ```bash
-pip install huggingface_hub pyarrow pandas
-python3 -c "from huggingface_hub import snapshot_download as d; d('QCRI/MemeLens', repo_type='dataset', allow_patterns=['Harmful_Covid_en__HarMeme/*'], local_dir='memelens_harmeme')"
-python3 -m data.prepare_harmeme --src memelens_harmeme/Harmful_Covid_en__HarMeme --out-dir data/hateful_memes
+# Official route (licence-gated): prints exact manual instructions
+python3 -m data.download_datasets --dataset hateful_memes --target-dir data/hateful_memes
+
+# Unofficial Hugging Face mirror (check its licence): downloads and creates dev.jsonl / test.jsonl
+python3 data/download_hm.py
 ```
 
-The three-level label is collapsed to binary: `partially-harmful` and
-`very-harmful` become 1 (about 35 % positive). Pass `--positive very` to treat
-only `very-harmful` as positive. Cite MemeLens and HarMeme if you use it.
-
-**Fixed project setting: `--positive any`.** All reported numbers use this cut
-(train 3008 rows 35.3 % harmful, dev 174 rows 33.9 %, test 354 rows 35.0 %).
-Always pass it explicitly, and delete `data/hateful_memes/.cache/` after
-re-running the conversion (cached features were built from the old labels).
-This is HarMeme (COVID-19 memes, 3 harm levels collapsed to binary), not
-Facebook Hateful Memes, so scores are **not** comparable with published
-Hateful Memes results.
+Then confirm the folder is what you expect (reads only the jsonl files):
 
 ```bash
-python3 -m data.prepare_harmeme --src memelens_harmeme/Harmful_Covid_en__HarMeme --out-dir data/hateful_memes --positive any
+python3 -m data.dataset_info --data-dir data/hateful_memes
 ```
+
+Always delete `data/hateful_memes/.cache/` if you replace the data, because
+cached features are built from whatever was there before.
 
 ### UCF-Crime (video anomaly evaluation)
 
@@ -288,10 +273,10 @@ python3 -m evaluate.ablation_study --data-dir data/hateful_memes
 
 ---
 
-## 6b. Hateful Memes benchmark (binary) - learned fusion + frozen evaluation
+## 6b. Binary meme benchmark - learned fusion + frozen evaluation
 
-Hateful Memes is a **binary, multimodal** task (hateful / not hateful). It has
-no CHEM policy-category labels, so the 10-category taxonomy is used only for
+The meme benchmark is a **binary, multimodal** task (hateful / not hateful). The
+datasets have no CHEM policy-category labels, so the 10-category taxonomy is used only for
 explanations, never as ground truth. The benchmark classifier is a small
 learned fusion head over text + image features.
 
@@ -328,27 +313,16 @@ requests that contain **both** a caption and an image (`inference_mode =
 learned_fusion`); everything else, and any load failure, falls back to the
 deterministic prototype. Bundles are pickle files: only load ones you trained.
 
-**Baseline (dev, untouched, frozen validation threshold 0.46; HarMeme, `--positive any`)**
+**Results.** None are recorded here yet: re-run the three commands above on
+Facebook Hateful Memes and report the printed output.
 
-| Model | Acc | Prec | Rec | F1 | ROC-AUC | PR-AUC |
-|---|---|---|---|---|---|---|
-| A text only | 62.1 % | 46.5 % | 79.7 % | 58.8 % | 72.4 % | 55.3 % |
-| B image only | 73.0 % | 56.3 % | 91.5 % | 69.7 % | 87.6 % | 70.5 % |
-| C text + image | 73.6 % | 57.0 % | 89.8 % | 69.7 % | 85.0 % | 67.2 % |
-| D C + policy features | 71.3 % | 54.4 % | 94.9 % | 69.1 % | 84.7 % | 66.3 % |
-| **fusion (final, chosen on validation)** | **69.5 %** | **53.1 %** | **88.1 %** | **66.2 %** | **82.1 %** | **62.5 %** |
+Notes for reading any run:
 
-How to read it:
-
-- dev has only 174 memes (59 harmful): accuracy is uncertain by about +/-7
-  points and ROC-AUC by about +/-0.07, so B, C, D and fusion are statistically
-  indistinguishable. Text alone (A) is clearly weaker.
-- The fusion model over-flags: 56 % of dev memes are predicted harmful against
-  33.9 % truly harmful (46 false positives, 7 false negatives, precision 53 %).
-- The GAT metrics from `model.train` use a different split (train + dev pooled,
-  re-split 70/15/15) and must not be compared with this table.
-- Dev is used once. Iterate with the cross-validation numbers printed by
-  `model.hm_fusion train --cv-folds 5`, not with dev.
+- The 500-meme dev split is noisy (about +/-4 points of accuracy), so models
+  within a few points of each other are statistically indistinguishable.
+- GAT metrics from `model.train` use a different split and must not be compared
+  with the fusion table.
+- Dev is used once. Iterate with `model.hm_fusion train --cv-folds 5`, not with dev.
 
 ## Design guarantees (project constraints)
 
