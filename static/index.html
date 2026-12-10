@@ -1,0 +1,1708 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CHEM — Multimodal Policy Analyzer</title>
+
+<style>
+:root{
+  --page:#f8eeee;
+  --card:#fffdfc;
+  --ink:#302426;
+  --muted:#79696b;
+  --line:#eadcda;
+  --rose:#bd7d78;
+  --rose-dark:#9e625e;
+  --green:#477b58;
+  --blue:#536f91;
+  --shadow:0 8px 28px rgba(94,56,59,.07);
+  --radius:22px;
+  --font:Georgia,"Times New Roman",serif;
+  --ui:Inter,ui-sans-serif,system-ui,sans-serif;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(232,190,188,.32),transparent 32%),
+    radial-gradient(ellipse at 95% 12%,rgba(222,211,229,.36),transparent 28%),
+    linear-gradient(135deg,var(--page),#fbf5f3 55%,#f7eeee);
+  color:var(--ink);
+  font-family:var(--ui);
+  font-size:14px;
+  line-height:1.5;
+}
+
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+
+.app{
+  width:min(1480px,calc(100% - 64px));
+  margin:0 auto;
+  padding:24px 0 42px;
+}
+
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+  margin:0 8px 22px;
+}
+
+.brand{display:flex;align-items:center;gap:15px}
+
+.brand-mark{
+  width:52px;height:58px;
+  display:grid;place-items:center;
+  color:white;
+  background:linear-gradient(145deg,#d9a5a0,#b87570);
+  clip-path:polygon(50% 0,94% 14%,88% 67%,50% 100%,12% 67%,6% 14%);
+}
+
+.brand-mark svg{width:27px;height:27px}
+
+.brand h1{
+  font:700 clamp(22px,2.5vw,32px)/1.1 var(--font);
+  margin:0;
+}
+
+.brand h1 span{font-weight:400;color:#725c5e}
+
+.brand p{
+  margin:5px 0 0;
+  color:var(--muted);
+  font:16px var(--font);
+}
+
+.status-pill{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:10px 16px;
+  border:1px solid #e4d8d5;
+  border-radius:999px;
+  background:rgba(255,255,255,.72);
+  color:#52624f;
+  font-size:13px;
+}
+
+.status-dot{
+  width:9px;height:9px;
+  border-radius:50%;
+  background:#b7a9a7;
+}
+
+.status-dot.online{
+  background:#3f9255;
+  box-shadow:0 0 0 4px rgba(63,146,85,.12);
+}
+
+.status-dot.err{
+  background:#c55d5d;
+}
+
+.panel{
+  background:rgba(255,253,252,.88);
+  border:1px solid rgba(226,207,204,.95);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  padding:24px;
+  margin-bottom:20px;
+}
+
+.panel-heading{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-bottom:20px;
+}
+
+.heading-icon{
+  width:48px;height:48px;
+  display:grid;place-items:center;
+  flex:none;
+  border-radius:50%;
+  color:var(--rose-dark);
+  background:linear-gradient(145deg,#f8e8e6,#f1dcd9);
+}
+
+.heading-icon svg{width:24px;height:24px}
+
+.panel-heading h2{
+  font:700 25px/1.15 var(--font);
+  margin:0;
+}
+
+.panel-heading p{
+  font:16px var(--font);
+  color:var(--muted);
+  margin:4px 0 0;
+}
+
+.upload-grid{
+  display:grid;
+  grid-template-columns:minmax(280px,1.55fr) repeat(3,minmax(145px,.68fr));
+  gap:14px;
+}
+
+.upload-card{
+  border:1px solid var(--line);
+  border-radius:17px;
+  padding:16px;
+  background:#fcf8f7;
+  min-width:0;
+  position:relative;
+}
+
+.image-card{background:#f0f3eb}
+.audio-card{background:#eef2f9}
+.video-card{background:#f8edef}
+
+.upload-title{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font:700 19px var(--font);
+  margin-bottom:12px;
+}
+
+.upload-title svg{width:24px;height:24px;color:var(--rose-dark)}
+
+.image-card .upload-title svg{color:#607966}
+.audio-card .upload-title svg{color:#617b9b}
+.video-card .upload-title svg{color:#a9656c}
+
+textarea#txt{
+  display:block;
+  width:100%;
+  height:112px;
+  resize:vertical;
+  padding:12px 13px;
+  border:1px solid #e5d8d6;
+  border-radius:13px;
+  background:rgba(255,255,255,.76);
+  color:var(--ink);
+  outline:none;
+  font:15px/1.5 var(--ui);
+}
+
+textarea#txt:focus{
+  border-color:#c58b86;
+  box-shadow:0 0 0 3px rgba(197,139,134,.13);
+}
+
+.char-count{
+  text-align:right;
+  color:var(--muted);
+  font-size:12px;
+  margin-top:5px;
+}
+
+.file-drop{
+  height:112px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  border:1px dashed #d9c8c5;
+  border-radius:13px;
+  background:rgba(255,255,255,.55);
+  color:var(--muted);
+  text-align:center;
+  padding:10px;
+  cursor:pointer;
+}
+
+.file-drop strong{font:700 14px var(--font);color:#604e50}
+.file-drop small{font-size:11px}
+
+.file-drop input{
+  position:absolute;
+  width:1px;height:1px;
+  opacity:0;
+  pointer-events:none;
+}
+
+.file-icon{width:27px;height:27px;color:var(--rose-dark)}
+
+.file-name{
+  font-size:11px;
+  color:#8b5f5d;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  max-width:100%;
+  margin-top:7px;
+}
+
+.img-preview{
+  display:none;
+  width:100%;
+  height:104px;
+  object-fit:cover;
+  border-radius:11px;
+  margin-top:9px;
+}
+
+.upload-actions{
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:16px;
+}
+
+.btn{
+  border:1px solid transparent;
+  border-radius:13px;
+  padding:11px 18px;
+  font-weight:650;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+}
+
+.btn svg{width:18px;height:18px}
+
+.btn-secondary{
+  background:#fffaf9;
+  border-color:#cdbab7;
+  color:#8d5e5d;
+}
+
+.btn-primary{
+  background:linear-gradient(135deg,#c98b82,#b96f66);
+  color:white;
+  box-shadow:0 5px 12px rgba(177,104,96,.18);
+  min-width:205px;
+}
+
+.btn-primary:disabled{opacity:.55;cursor:not-allowed}
+
+.spin{
+  display:none;
+  width:16px;height:16px;
+  border:2px solid rgba(255,255,255,.4);
+  border-top-color:white;
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.bar-status{
+  margin-right:auto;
+  color:var(--muted);
+  font-size:12px;
+}
+
+.progress-track{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:12px;
+  overflow-x:auto;
+}
+
+.pipe-step{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+  color:#b5a6a5;
+  font-size:11px;
+  padding:4px 7px;
+  border-radius:20px;
+}
+
+.pipe-num{
+  width:19px;height:19px;
+  border:1px solid currentColor;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:10px;
+}
+
+.pipe-step.active,.pipe-step.done{
+  color:#9c625e;
+  background:#f8eae8;
+}
+
+.pipe-arrow{color:#d1c2c0}
+
+.results-panel{padding-bottom:26px}
+
+.summary-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:16px;
+  margin-bottom:18px;
+}
+
+.summary-card{
+  display:flex;
+  align-items:center;
+  gap:16px;
+  border-radius:17px;
+  padding:17px 20px;
+  min-height:100px;
+}
+
+.verdict-card{background:linear-gradient(110deg,#edf4eb,#e9eee7)}
+.policy-card{background:linear-gradient(110deg,#edf2fa,#e6ebf5)}
+
+.summary-icon{
+  width:58px;height:58px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:rgba(255,255,255,.58);
+  flex:none;
+}
+
+.summary-icon svg{width:34px;height:34px}
+.verdict-card .summary-icon{color:#4d8059}
+.policy-card .summary-icon{color:#617c9d}
+
+.summary-card h3{font:700 23px var(--font);margin:0}
+.summary-card p{font:16px var(--font);margin:4px 0 0;color:#63585a}
+
+.verdict-text.safe{color:#36764a}
+.verdict-text.harmful{color:#b34f50}
+.verdict-text.review{color:#a17b3e}
+.policy-text{color:#506a8a}
+
+.score-inline{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin-left:auto;
+  padding:4px 9px;
+  border-radius:99px;
+  background:rgba(255,255,255,.65);
+  font:600 12px var(--ui);
+  color:#52624f;
+  white-space:nowrap;
+}
+
+.results-grid{
+  display:grid;
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+  gap:16px;
+}
+
+.result-card{
+  border:1px solid var(--line);
+  border-radius:17px;
+  background:#fffdfc;
+  padding:17px 19px;
+  min-width:0;
+}
+
+.result-title{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  margin-bottom:13px;
+}
+
+.result-title svg{
+  width:25px;height:25px;
+  color:#a66f6b;
+  flex:none;
+}
+
+.result-title h3{font:700 20px var(--font);margin:0}
+.result-title p{font:13px var(--font);color:var(--muted);margin:3px 0 0}
+
+/* RISK BY CATEGORY */
+
+.category-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.cat-row{
+  display:grid;
+  grid-template-columns:minmax(100px,.9fr) minmax(60px,1fr) 44px;
+  align-items:center;
+  gap:12px;
+}
+
+.cat-name{
+  font:600 14px var(--font);
+  color:#403538;
+}
+
+.cat-bar-bg{
+  height:10px;
+  border-radius:99px;
+  background:#eee6e5;
+  overflow:hidden;
+}
+
+.cat-bar-fill{
+  height:100%;
+  width:0;
+  border-radius:99px;
+  background:#bd7d78;
+  transition:width .5s ease;
+}
+
+.cat-val{
+  text-align:right;
+  font:600 13px var(--font);
+  color:#514447;
+}
+
+/* NEW CONTENT COMPOSITION GRAPH */
+
+.graph-card{min-height:360px}
+
+.graph-wrap{
+  height:300px;
+  width:100%;
+  position:relative;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+
+canvas#graph{
+  display:none;
+  width:100%;
+  height:300px;
+}
+
+.graph-empty{
+  height:100%;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  gap:9px;
+  color:#a38f91;
+  font-size:12px;
+  background:linear-gradient(180deg,#fffdfc,#fcf7f6);
+  border-radius:12px;
+}
+
+.lower-grid{
+  display:grid;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  gap:16px;
+  margin-top:16px;
+}
+
+.evidence-list{display:flex;flex-direction:column;gap:7px}
+
+.evidence-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:9px 12px;
+  border-radius:11px;
+  background:#f8eeee;
+  color:#493d40;
+  font:14px var(--font);
+  border:1px solid transparent;
+}
+
+.evidence-row:nth-child(2){background:#edf3e9}
+.evidence-row:nth-child(3){background:#edf1f8}
+.evidence-row:nth-child(4){background:#f1edf5}
+
+.ev-left{display:flex;align-items:center;gap:10px}
+.ev-badge{width:22px;height:22px;display:grid;place-items:center;color:#946461}
+.ev-badge svg{width:20px;height:20px}
+.ev-score{font-weight:700;font-variant-numeric:tabular-nums}
+.evidence-row.active{border-color:#d9b9b5}
+
+.explanation-text{
+  font:16px/1.55 var(--font);
+  color:#4b4142;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.evidence-note{
+  display:flex;
+  gap:12px;
+  align-items:flex-start;
+  background:#fbf0ee;
+  border-radius:13px;
+  padding:13px 14px;
+  margin-top:15px;
+}
+
+.evidence-note svg{width:25px;height:25px;color:#66856b;flex:none}
+.evidence-note h4{font:700 16px var(--font);margin:0 0 3px}
+.evidence-note p{
+  font:13px/1.45 var(--font);
+  color:#746466;
+  margin:0;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.extra-block{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px 15px;
+  margin-top:14px;
+  background:#fffaf9;
+}
+
+.extra-block[hidden]{display:none}
+.extra-label{font:700 13px var(--ui);color:#936a68;margin-bottom:6px}
+.extra-text{font:13px/1.5 var(--ui);color:#55484a;white-space:pre-wrap}
+
+.extract-card{margin-top:16px}
+.extract-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.extract-col{
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px 15px;
+  background:#fffaf9;
+  min-width:0;
+}
+.extract-col.audio{background:#f3f6fb}
+.extract-text{
+  font:15px/1.5 var(--font);
+  color:#4b4142;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  min-height:46px;
+}
+.extract-text.empty{color:var(--muted);font-style:italic}
+.extract-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.extract-chip{
+  font:12px var(--ui);
+  color:#6b5c5e;
+  background:#f4e9e8;
+  border-radius:999px;
+  padding:3px 10px;
+}
+.extract-col.audio .extract-chip{background:#e4eaf4;color:#52627a}
+
+.operator-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  margin-top:18px;
+  padding-top:14px;
+  border-top:1px solid #eee2e0;
+}
+
+.operator-label{margin-right:auto;color:var(--muted);font-size:12px}
+
+.verdict-btn{
+  padding:8px 15px;
+  border-radius:10px;
+  background:white;
+  border:1px solid #d9cecc;
+  font-size:12px;
+  font-weight:700;
+  color:#6f6061;
+}
+
+.verdict-btn.allow{color:#477b58;border-color:#b9d0bc}
+.verdict-btn.review{color:#9a7841;border-color:#e4d2a9}
+.verdict-btn.block{color:#b64f51;border-color:#e2baba}
+
+.footer-note{text-align:center;color:#a18f91;font-size:11px;padding:2px 0 0}
+
+@media(max-width:1000px){
+  .app{width:min(100% - 36px,850px)}
+  .upload-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .text-card{grid-column:1/-1}
+  .results-grid,.lower-grid{grid-template-columns:1fr 1fr}
+}
+
+@media(max-width:700px){
+  .app{width:calc(100% - 24px);padding-top:15px}
+  .topbar{align-items:flex-start;margin:0 2px 16px}
+  .brand{gap:10px}
+  .brand-mark{width:42px;height:48px}
+  .brand h1{font-size:21px}
+  .brand p{font-size:13px}
+  .status-pill{padding:8px 10px;font-size:11px}
+  .panel{padding:17px 14px;border-radius:18px;margin-bottom:14px}
+  .panel-heading{gap:10px;margin-bottom:15px}
+  .heading-icon{width:42px;height:42px}
+  .panel-heading h2{font-size:22px}
+  .panel-heading p{font-size:14px}
+  .upload-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .text-card{grid-column:1/-1}
+  .upload-card{padding:12px}
+  .upload-title{font-size:17px;margin-bottom:9px}
+  .file-drop{height:100px}
+  .summary-grid,.results-grid,.lower-grid,.extract-grid{grid-template-columns:1fr}
+  .summary-card{min-height:88px;padding:14px}
+  .summary-card h3{font-size:20px}
+  .summary-card p{font-size:14px}
+  .result-card{padding:15px}
+  .upload-actions{justify-content:stretch}
+  .upload-actions .btn{flex:1}
+  .bar-status{width:100%;order:3}
+}
+
+@media(max-width:420px){
+  .topbar{flex-direction:column;gap:10px}
+  .status-pill{align-self:flex-end}
+  .upload-grid{grid-template-columns:1fr 1fr}
+  .cat-row{grid-template-columns:92px minmax(50px,1fr) 38px;gap:8px}
+  .cat-name{font-size:12px}
+  .operator-label{width:100%}
+  .btn-primary{min-width:0}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+        <path d="M19.5 4.5C12 4.5 6 7.7 6 13.2c0 3.1 2.2 5.3 5.2 5.3 5.3 0 8.3-6.5 8.3-14Z"/>
+        <path d="M4 21c2.4-5.1 5.7-8.3 10.3-10.8"/>
+      </svg>
+    </div>
+    <div>
+      <h1>CHEM <span>— Multimodal Policy Analyzer</span></h1>
+      <p>AI-powered moderation for text, images, audio and video</p>
+    </div>
+  </div>
+
+  <div class="status-pill">
+    <span class="status-dot" id="sdot"></span>
+    <span id="stxt">Checking model status…</span>
+  </div>
+</header>
+
+<section class="panel">
+
+  <div class="panel-heading">
+    <div class="heading-icon">↑</div>
+    <div>
+      <h2>Submit Content</h2>
+      <p>Provide one or more types of content for analysis.</p>
+    </div>
+  </div>
+
+  <div class="upload-grid">
+
+    <div class="upload-card text-card">
+      <div class="upload-title">▤ Text</div>
+      <textarea id="txt" maxlength="2000"
+        placeholder="Enter text, caption or transcript…"
+        oninput="document.getElementById('cc').textContent=this.value.length+' / 2000'"></textarea>
+      <div class="char-count" id="cc">0 / 2000</div>
+    </div>
+
+    <div class="upload-card image-card">
+      <div class="upload-title">▧ Image</div>
+      <label class="file-drop" for="img-file">
+        <strong>Choose image</strong>
+        <small>PNG, JPG, WEBP</small>
+        <input type="file" id="img-file" accept="image/*"
+          onchange="onFile(this,'img-name','img-preview')"/>
+      </label>
+      <div class="file-name" id="img-name"></div>
+      <img id="img-preview" class="img-preview" alt="Selected image preview"/>
+    </div>
+
+    <div class="upload-card audio-card">
+      <div class="upload-title">♫ Audio</div>
+      <label class="file-drop" for="aud-file">
+        <strong>Choose audio</strong>
+        <small>MP3, WAV, M4A</small>
+        <input type="file" id="aud-file" accept="audio/*"
+          onchange="onFile(this,'aud-name',null)"/>
+      </label>
+      <div class="file-name" id="aud-name"></div>
+    </div>
+
+    <div class="upload-card video-card">
+      <div class="upload-title">▷ Video</div>
+      <div class="file-drop" style="cursor:default">
+        <strong>Coming soon</strong>
+        <small>Video analysis not enabled</small>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="upload-actions">
+    <span class="bar-status" id="bar-status">Ready for analysis</span>
+
+    <button class="btn btn-secondary" onclick="clearAll()">
+      Clear All
+    </button>
+
+    <button class="btn btn-primary" id="analyze-btn" onclick="runAnalysis()">
+      <span class="spin" id="spin"></span>
+      <span id="analyze-icon">▷</span>
+      Analyze Content
+    </button>
+  </div>
+
+  <div class="progress-track">
+    <div class="pipe-step active" id="ps1"><span class="pipe-num">1</span>Input</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps2"><span class="pipe-num">2</span>Decompose</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps3"><span class="pipe-num">3</span>Build Graph</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps4"><span class="pipe-num">4</span>Match</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps5"><span class="pipe-num">5</span>Score</div>
+    <span class="pipe-arrow">›</span>
+    <div class="pipe-step" id="ps6"><span class="pipe-num">6</span>Explain</div>
+  </div>
+
+</section>
+
+<section class="panel results-panel">
+
+  <div class="panel-heading">
+    <div class="heading-icon">▥</div>
+    <div>
+      <h2>Analysis Result</h2>
+      <p>Automated moderation outcome with category analysis and explanation.</p>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+
+    <div class="summary-card verdict-card">
+      <div class="summary-icon">✓</div>
+      <div>
+        <h3>Verdict: <span class="verdict-text" id="r-verdict">AWAITING</span></h3>
+        <p id="r-verdict-sub">Submit content to receive a moderation decision.</p>
+      </div>
+      <span class="score-inline" id="r-score">— / 100</span>
+    </div>
+
+    <div class="summary-card policy-card">
+      <div class="summary-icon">▤</div>
+      <div>
+        <h3>Policy Status: <span class="policy-text" id="r-status">PENDING</span></h3>
+        <p id="r-status-sub">Content has not been evaluated yet.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="results-grid">
+
+    <div class="result-card">
+      <div class="result-title">
+        <span>▤</span>
+        <div><h3>Risk by Category</h3></div>
+      </div>
+      <div id="cats" class="category-list"></div>
+    </div>
+
+    <div class="result-card graph-card">
+      <div class="result-title">
+        <span>♧</span>
+        <div>
+          <h3>Content Composition Graph</h3>
+          <p>Detected entities and their relationships across modalities.</p>
+        </div>
+      </div>
+
+      <div class="graph-wrap">
+        <div class="graph-empty" id="graph-empty">
+          GRAPH RENDERS AFTER ANALYSIS
+        </div>
+        <canvas id="graph"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="result-card extract-card">
+
+    <div class="result-title">
+      <span>▥</span>
+      <div>
+        <h3>Extracted Content</h3>
+        <p>What the system read from the image and heard in the audio.</p>
+      </div>
+    </div>
+
+    <div class="extract-grid">
+
+      <div class="extract-col">
+        <div class="extra-label">▧ Text read from image (OCR)</div>
+        <div class="extract-text empty" id="r-ocr">Awaiting analysis…</div>
+        <div class="extract-meta" id="r-ocr-meta"></div>
+      </div>
+
+      <div class="extract-col audio">
+        <div class="extra-label">♫ Audio transcript</div>
+        <div class="extract-text empty" id="r-transcript">Awaiting analysis…</div>
+        <div class="extract-meta" id="r-audio-meta"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="lower-grid">
+
+    <div class="result-card">
+      <div class="result-title">
+        <span>⬡</span>
+        <div>
+          <h3>Modality Evidence</h3>
+          <p>Model scores from each available modality.</p>
+        </div>
+      </div>
+
+      <div class="evidence-list">
+
+        <div id="ev-text" class="evidence-row">
+          <div class="ev-left">▤ Text Encoder</div>
+          <span class="ev-score" id="ev-text-score">—</span>
+        </div>
+
+        <div id="ev-image" class="evidence-row">
+          <div class="ev-left">▧ Image Encoder</div>
+          <span class="ev-score" id="ev-image-score">—</span>
+        </div>
+
+        <div id="ev-audio" class="evidence-row">
+          <div class="ev-left">♫ Audio Encoder</div>
+          <span class="ev-score" id="ev-audio-score">—</span>
+        </div>
+
+        <div id="ev-video" class="evidence-row">
+          <div class="ev-left">▷ Video Encoder</div>
+          <span class="ev-score">—</span>
+        </div>
+
+      </div>
+
+      <div class="extra-block" style="margin-top:13px">
+        <div class="extra-label">Evidence summary</div>
+        <div class="extra-text" id="r-evidence">Awaiting analysis…</div>
+      </div>
+    </div>
+
+    <div class="result-card">
+
+      <div class="result-title">
+        <span>▤</span>
+        <div><h3>Explanation</h3></div>
+      </div>
+
+      <div class="explanation-text" id="r-expl">Awaiting analysis…</div>
+
+      <div class="evidence-note">
+        <div>
+          <h4>Policy Evidence</h4>
+          <p id="r-policy-evidence">
+            Policy-triggering elements and contextual evidence will appear here after analysis.
+          </p>
+        </div>
+      </div>
+
+      <div class="extra-block" id="blk-warn" hidden>
+        <div class="extra-label">Warnings</div>
+        <div class="extra-text" id="r-warn"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="operator-bar">
+    <span class="operator-label" id="operator-status">Operator decision (optional)</span>
+    <button class="verdict-btn allow" onclick="verdict('ALLOW')">ALLOW</button>
+    <button class="verdict-btn review" onclick="verdict('REVIEW')">REVIEW</button>
+    <button class="verdict-btn block" onclick="verdict('BLOCK')">BLOCK</button>
+  </div>
+
+</section>
+
+<div class="footer-note">CHEM · Multimodal Policy Analyzer</div>
+
+</div>
+
+<script>
+
+const API = 'http://127.0.0.1:8000';
+
+/* CATEGORIES
+   Misinformation removed.
+*/
+
+const CATS = [
+  {key:'violent_threat',label:'Violence'},
+  {key:'hate_speech',label:'Hate Speech'},
+  {key:'harassment_bullying',label:'Harassment'},
+  {key:'weapons_threat',label:'Weapons'},
+  {key:'extremist_content',label:'Extremism'}
+];
+
+const catsEl = document.getElementById('cats');
+
+CATS.forEach(c => {
+  catsEl.innerHTML += `
+    <div class="cat-row">
+      <div class="cat-name">${c.label}</div>
+      <div class="cat-bar-bg">
+        <div class="cat-bar-fill" id="cat-${c.key}"></div>
+      </div>
+      <div class="cat-val" id="catv-${c.key}">—</div>
+    </div>`;
+});
+
+
+/* FILE INPUTS */
+
+function onFile(inp,nameId,previewId){
+  const f=inp.files[0];
+  if(!f)return;
+
+  document.getElementById(nameId).textContent=f.name;
+
+  if(previewId){
+    const img=document.getElementById(previewId);
+    img.src=URL.createObjectURL(f);
+    img.style.display='block';
+  }
+}
+
+
+/* CLEAR INPUTS */
+
+function clearAll(){
+
+  document.getElementById('txt').value='';
+  document.getElementById('cc').textContent='0 / 2000';
+
+  ['img-file','aud-file'].forEach(id=>{
+    document.getElementById(id).value='';
+  });
+
+  ['img-name','aud-name'].forEach(id=>{
+    document.getElementById(id).textContent='';
+  });
+
+  const preview=document.getElementById('img-preview');
+
+  if(preview.src)URL.revokeObjectURL(preview.src);
+
+  preview.removeAttribute('src');
+  preview.style.display='none';
+
+  document.getElementById('bar-status').textContent='Inputs cleared';
+}
+
+
+/* HEALTH CHECK */
+
+async function health(){
+
+  try{
+
+    const r=await fetch(`${API}/health`,{
+      signal:AbortSignal.timeout(3000)
+    });
+
+    const d=await r.json();
+    const ok=d.models_loaded;
+
+    document.getElementById('sdot').className=
+      'status-dot '+(ok?'online':'err');
+
+    const off=[];
+
+    if(ok && d.ocr_available===false)off.push('OCR off');
+    if(ok && d.audio_available===false)off.push('audio off');
+
+    document.getElementById('stxt').textContent=ok
+      ? 'Models Loaded'+(off.length?' · '+off.join(', '):'')
+      : 'Degraded · '+(d.error||'loading');
+
+  }catch{
+
+    document.getElementById('sdot').className='status-dot err';
+
+    document.getElementById('stxt').textContent=
+      'Backend offline · start app.py';
+  }
+}
+
+health();
+setInterval(health,8000);
+
+
+/* CONTENT COMPOSITION GRAPH
+   Data-driven: draws the real nodes/edges returned by /analyze.
+   Node colour = modality, red ring = harmful signal,
+   edge colour/dash = edge type (matches graph/visualize_graph.py). */
+
+const GRAPH_H=300;
+const GRAPH_MAX_NODES=12;
+
+const GRAPH_MOD_COLORS={
+  text:'#617b9b', image:'#66866b', audio:'#a17e46',
+  video:'#827293', action:'#a9656c'
+};
+const GRAPH_MOD_ORDER=['text','image','audio','video','action'];
+
+const GRAPH_EDGE_STYLES={
+  co_occurrence:{color:'#a3a3a3',dash:[],label:'co-occurrence'},
+  semantic_reference:{color:'#617b9b',dash:[6,4],label:'semantic reference'},
+  temporal_sequence:{color:'#66866b',dash:[2,4],label:'temporal sequence'},
+  target_pointing:{color:'#d9822b',dash:[8,3,2,3],label:'target pointing'},
+  harmful_pattern:{color:'#c0392b',dash:[],label:'harmful pattern'}
+};
+
+function drawGraph(nodes,edges){
+
+  const cv=document.getElementById('graph');
+  const empty=document.getElementById('graph-empty');
+
+  nodes=Array.isArray(nodes)?nodes:[];
+  edges=Array.isArray(edges)?edges:[];
+
+  if(!nodes.length){
+    cv.style.display='none';
+    empty.style.display='flex';
+    empty.textContent='NO ELEMENTS DETECTED';
+    return;
+  }
+
+  empty.style.display='none';
+  cv.style.display='block';
+
+  const width=Math.max(280,cv.parentElement.clientWidth);
+  const height=GRAPH_H;
+  const dpr=window.devicePixelRatio||1;
+
+  cv.width=width*dpr;
+  cv.height=height*dpr;
+  cv.style.width='100%';
+  cv.style.height=height+'px';
+
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+
+  /* Keep the most relevant nodes if there are too many */
+
+  let shown=nodes.slice();
+  let hidden=0;
+
+  if(shown.length>GRAPH_MAX_NODES){
+    shown.sort((a,b)=>
+      (b.harmful_signal?1:0)-(a.harmful_signal?1:0) ||
+      (b.confidence||0)-(a.confidence||0)
+    );
+    shown=shown.slice(0,GRAPH_MAX_NODES);
+    hidden=nodes.length-shown.length;
+  }
+
+  /* Group by modality so related nodes sit next to each other */
+
+  const rank=m=>{
+    const i=GRAPH_MOD_ORDER.indexOf(m);
+    return i<0?GRAPH_MOD_ORDER.length:i;
+  };
+
+  shown.sort((a,b)=>
+    rank(a.modality)-rank(b.modality) ||
+    (a.index||0)-(b.index||0)
+  );
+
+  /* Legend height depends on what is present */
+
+  const presentEdgeTypes=[...new Set(edges.map(e=>e.edge_type_name))]
+    .filter(n=>GRAPH_EDGE_STYLES[n]);
+
+  const legendH=presentEdgeTypes.length?30:8;
+
+  /* Circular layout in the remaining area */
+
+  const cx=width/2;
+  const cy=(height-legendH)/2+2;
+  const n=shown.length;
+
+  const radiusNode=n>8?15:18;
+  const rx=Math.max(40,width/2-radiusNode-52);
+  const ry=Math.max(40,(height-legendH)/2-radiusNode-16);
+
+  const pos={};
+
+  shown.forEach((nd,i)=>{
+    if(n===1){
+      pos[nd.index]={x:cx,y:cy};
+      return;
+    }
+    const ang=-Math.PI/2+(2*Math.PI*i)/n;
+    pos[nd.index]={
+      x:cx+rx*Math.cos(ang),
+      y:cy+ry*Math.sin(ang)
+    };
+  });
+
+  /* Edges (harmful_pattern drawn last so it sits on top) */
+
+  const visible=edges.filter(e=>pos[e.source]&&pos[e.target]);
+
+  const drawOrder=name=>name==='harmful_pattern'?1:0;
+  visible.sort((a,b)=>drawOrder(a.edge_type_name)-drawOrder(b.edge_type_name));
+
+  visible.forEach(e=>{
+
+    const st=GRAPH_EDGE_STYLES[e.edge_type_name]||
+      {color:'#888',dash:[]};
+
+    const a=pos[e.source];
+    const b=pos[e.target];
+
+    const dx=b.x-a.x;
+    const dy=b.y-a.y;
+    const dist=Math.hypot(dx,dy)||1;
+
+    const ux=dx/dist;
+    const uy=dy/dist;
+
+    /* Gentle curve so opposite edges do not overlap */
+
+    const bend=Math.min(24,dist*.12);
+    const mx=(a.x+b.x)/2-uy*bend;
+    const my=(a.y+b.y)/2+ux*bend;
+
+    const sx=a.x+ux*radiusNode;
+    const sy=a.y+uy*radiusNode;
+
+    /* End point stops at the node edge along the curve's end tangent */
+
+    const tx=b.x-mx;
+    const ty=b.y-my;
+    const tl=Math.hypot(tx,ty)||1;
+
+    const ex=b.x-(tx/tl)*(radiusNode+2);
+    const ey=b.y-(ty/tl)*(radiusNode+2);
+
+    const harmfulEdge=e.edge_type_name==='harmful_pattern';
+
+    ctx.save();
+    ctx.globalAlpha=harmfulEdge?1:.75;
+    ctx.strokeStyle=st.color;
+    ctx.fillStyle=st.color;
+    ctx.lineWidth=harmfulEdge?2.4:1.3;
+    ctx.setLineDash(st.dash);
+
+    ctx.beginPath();
+    ctx.moveTo(sx,sy);
+    ctx.quadraticCurveTo(mx,my,ex,ey);
+    ctx.stroke();
+
+    /* Arrow head */
+
+    ctx.setLineDash([]);
+
+    const ah=7;
+    const ang=Math.atan2(ty,tx);
+
+    ctx.beginPath();
+    ctx.moveTo(ex,ey);
+    ctx.lineTo(
+      ex-ah*Math.cos(ang-.45),
+      ey-ah*Math.sin(ang-.45)
+    );
+    ctx.lineTo(
+      ex-ah*Math.cos(ang+.45),
+      ey-ah*Math.sin(ang+.45)
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  /* Nodes */
+
+  shown.forEach(nd=>{
+
+    const p=pos[nd.index];
+    const col=GRAPH_MOD_COLORS[nd.modality]||'#9a9a9a';
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,radiusNode,0,Math.PI*2);
+    ctx.fillStyle=col;
+    ctx.fill();
+
+    ctx.lineWidth=nd.harmful_signal?3:1.2;
+    ctx.strokeStyle=nd.harmful_signal?'#c0392b':'#ffffff';
+    ctx.stroke();
+
+    /* Modality initial inside the node */
+
+    ctx.fillStyle='#ffffff';
+    ctx.font='bold 11px Arial';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(
+      (nd.modality||'?').charAt(0).toUpperCase(),
+      p.x,
+      p.y+.5
+    );
+
+    /* Label outside the ring, away from the centre */
+
+    let label=String(nd.label||nd.type||nd.id||'');
+
+    if(label.length>13)label=label.slice(0,12)+'…';
+
+    const away=Math.atan2(p.y-cy,p.x-cx);
+    const lx=p.x+Math.cos(away)*(radiusNode+4);
+    const ly=p.y+Math.sin(away)*(radiusNode+9);
+
+    ctx.fillStyle='#302426';
+    ctx.font='10.5px Arial';
+    ctx.textAlign=
+      Math.cos(away)>.35?'left':
+      Math.cos(away)<-.35?'right':'center';
+    ctx.textBaseline='middle';
+    ctx.fillText(label,lx,ly);
+  });
+
+  /* Legend: edge types actually present + overflow note */
+
+  ctx.font='10.5px Arial';
+  ctx.textBaseline='middle';
+  ctx.textAlign='left';
+
+  let lx0=10;
+  const ly0=height-12;
+
+  presentEdgeTypes
+    .sort((a,b)=>
+      Object.keys(GRAPH_EDGE_STYLES).indexOf(a)-
+      Object.keys(GRAPH_EDGE_STYLES).indexOf(b)
+    )
+    .forEach(name=>{
+
+      const st=GRAPH_EDGE_STYLES[name];
+
+      ctx.save();
+      ctx.strokeStyle=st.color;
+      ctx.lineWidth=2;
+      ctx.setLineDash(st.dash);
+      ctx.beginPath();
+      ctx.moveTo(lx0,ly0);
+      ctx.lineTo(lx0+18,ly0);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle='#514447';
+      ctx.fillText(st.label,lx0+22,ly0);
+
+      lx0+=22+ctx.measureText(st.label).width+12;
+    });
+
+  if(hidden>0){
+    ctx.fillStyle='#8a7a7c';
+    ctx.textAlign='right';
+    ctx.fillText(`+${hidden} more element${hidden>1?'s':''}`,width-10,ly0-16);
+  }
+
+  /* Hover tooltip with the full element detail */
+
+  cv.onmousemove=ev=>{
+
+    const r=cv.getBoundingClientRect();
+    const mx=ev.clientX-r.left;
+    const my=ev.clientY-r.top;
+
+    const hit=shown.find(nd=>{
+      const p=pos[nd.index];
+      return Math.hypot(p.x-mx,p.y-my)<=radiusNode+2;
+    });
+
+    cv.title=hit
+      ?[
+         `${hit.modality||'element'}: ${hit.full_label||hit.label||hit.id}`,
+         hit.confidence!=null?`confidence ${Number(hit.confidence).toFixed(2)}`:'',
+         hit.policy_category?`category ${hit.policy_category}`:'',
+         hit.harmful_signal?'harmful signal':''
+       ].filter(Boolean).join(' · ')
+      :'';
+  };
+}
+
+
+/* PIPELINE STEPS */
+
+function setStep(n){
+
+  for(let i=1;i<=6;i++){
+
+    const el=document.getElementById('ps'+i);
+
+    if(el){
+
+      el.className='pipe-step'+
+        (i<n?' done':i===n?' active':'');
+    }
+  }
+}
+
+
+/* RUN ANALYSIS */
+
+async function runAnalysis(){
+
+  const btn=document.getElementById('analyze-btn');
+  const spin=document.getElementById('spin');
+  const bstat=document.getElementById('bar-status');
+
+  btn.disabled=true;
+  spin.style.display='inline-block';
+
+  document.getElementById('analyze-icon').style.display='none';
+
+  setStep(2);
+  bstat.textContent='Decomposing content…';
+
+  const fd=new FormData();
+
+  const txt=document.getElementById('txt').value;
+
+  if(txt)fd.append('text',txt);
+
+  const imgF=document.getElementById('img-file').files[0];
+
+  if(imgF)fd.append('image',imgF);
+
+  const audF=document.getElementById('aud-file').files[0];
+
+  if(audF)fd.append('audio',audF);
+
+  const progressTimers=[
+
+    setTimeout(()=>{
+      setStep(3);
+      bstat.textContent='Building content graph…';
+    },800),
+
+    setTimeout(()=>{
+      setStep(4);
+      bstat.textContent='Matching patterns…';
+    },1600),
+
+    setTimeout(()=>{
+      setStep(5);
+      bstat.textContent='Scoring content…';
+    },2400)
+
+  ];
+
+  try{
+
+    const resp=await fetch(`${API}/analyze`,{
+      method:'POST',
+      body:fd
+    });
+
+    const data=await resp.json();
+
+    if(!resp.ok)throw new Error(data.error||resp.statusText);
+
+    setStep(6);
+    bstat.textContent='Analysis complete';
+
+    renderResult(data);
+
+    document.querySelector('.results-panel').scrollIntoView({
+      behavior:'smooth',
+      block:'start'
+    });
+
+  }catch(e){
+
+    bstat.textContent='Error: '+e.message;
+    setStep(1);
+
+  }finally{
+
+    progressTimers.forEach(clearTimeout);
+
+    btn.disabled=false;
+    spin.style.display='none';
+
+    document.getElementById('analyze-icon').style.display='block';
+  }
+}
+
+
+/* RENDER RESULTS */
+
+function renderResult(d){
+
+  const score=d.harm_score;
+  const verdict=d.verdict;
+
+  const pct=Math.round(score*100);
+
+  const verdictEl=document.getElementById('r-verdict');
+
+  verdictEl.textContent=verdict;
+
+  verdictEl.className='verdict-text '+
+    (verdict==='HARMFUL'?'harmful':
+    verdict==='SAFE'?'safe':'review');
+
+  document.getElementById('r-score').textContent=`${pct} / 100`;
+
+  document.getElementById('r-verdict-sub').textContent=
+    verdict==='HARMFUL'
+    ?'Potentially harmful content detected.'
+    :verdict==='SAFE'
+    ?'No policy violation detected.'
+    :'Content requires further review.';
+
+
+  /* Policy status */
+
+  const rs=document.getElementById('r-status');
+
+  rs.textContent=verdict==='HARMFUL'
+    ?'VIOLATION DETECTED'
+    :'CLEAR';
+
+  rs.style.color=verdict==='HARMFUL'
+    ?'#b64f51'
+    :'#536f91';
+
+  document.getElementById('r-status-sub').textContent=
+    verdict==='HARMFUL'
+    ?'One or more policy concerns were identified.'
+    :'Content is within policy guidelines.';
+
+
+  /* Risk category scores */
+
+  const catScores={};
+
+  (d.triggered_elements||[]).forEach(el=>{
+
+    const cat=el.policy_category;
+
+    if(cat){
+
+      catScores[cat]=Math.max(
+        catScores[cat]||0,
+        el.confidence||score
+      );
+    }
+  });
+
+
+  /* Only the five remaining categories are rendered */
+
+  CATS.forEach(c=>{
+
+    const v=catScores[c.key]||0;
+
+    const bar=document.getElementById('cat-'+c.key);
+    const val=document.getElementById('catv-'+c.key);
+
+    if(bar){
+
+      bar.style.width=Math.round(v*100)+'%';
+
+      bar.style.background=
+        v>=0.6?'#bd5e60':
+        v>=0.35?'#c39b62':
+        '#c99191';
+    }
+
+    if(val){
+
+      val.textContent=v
+        ?`${(v*100).toFixed(1)}%`
+        :'—';
+    }
+
+  });
+
+
+  /* Content composition graph (real nodes/edges) */
+
+  drawGraph(d.nodes,d.edges);
+
+
+  /* Modality scores */
+
+  const ms=d.modality_scores||{};
+
+  ['text','image','audio'].forEach(m=>{
+
+    const row=document.getElementById('ev-'+m);
+    const sc=document.getElementById('ev-'+m+'-score');
+
+    if(ms[m]!==undefined){
+
+      row.classList.add('active');
+
+      sc.textContent=ms[m];
+
+      sc.style.color=ms[m]>=0.35
+        ?'#b64f51'
+        :'#477b58';
+
+    }else{
+
+      row.classList.remove('active');
+      sc.textContent='—';
+      sc.style.color='';
+    }
+  });
+
+
+  /* Policy evidence */
+
+  const rpEvidence=document.getElementById('r-policy-evidence');
+
+  const els=d.triggered_elements||[];
+
+  rpEvidence.textContent=els.length
+    ?`${els.length} policy-triggering element(s) were identified. Review the triggered evidence and policy clause below.`
+    :'No policy-triggering keywords, objects or contextual patterns were found in the provided modalities.';
+
+  const pc=d.policy_clause;
+
+  if(pc && typeof pc==='object'){
+
+    rpEvidence.textContent+=
+      `\nPolicy clause: ${pc.clause_id||''} — ${pc.title||''}`;
+  }
+
+  document.getElementById('r-evidence').textContent=
+    els.length
+    ?`${els.length} element(s) triggered`
+    :'No triggered elements';
+
+
+  /* Additional result blocks */
+
+  const showBlock=(blk,el,val)=>{
+
+    const block=document.getElementById(blk);
+
+    block.hidden=!val;
+
+    document.getElementById(el).textContent=val||'';
+  };
+
+  /* Extracted content (OCR text + audio transcript with its features) */
+
+  const fillExtract=(textId,metaId,text,emptyMsg,chips)=>{
+
+    const t=document.getElementById(textId);
+
+    t.textContent=text||emptyMsg;
+    t.classList.toggle('empty',!text);
+
+    const meta=document.getElementById(metaId);
+
+    meta.textContent='';
+
+    chips.forEach(c=>{
+      const s=document.createElement('span');
+      s.className='extract-chip';
+      s.textContent=c;
+      meta.appendChild(s);
+    });
+  };
+
+  const fmtPct=v=>`${(v*100).toFixed(1)}%`;
+
+  const hasImage=ms.image!==undefined;
+  const hasAudio=ms.audio!==undefined;
+
+  const ocrChips=[];
+
+  if(hasImage && d.ocr_text)ocrChips.push(`OCR toxicity ${fmtPct(d.ocr_score||0)}`);
+
+  fillExtract(
+    'r-ocr','r-ocr-meta',
+    d.ocr_text,
+    hasImage?'No text found in the image.':'No image provided.',
+    ocrChips
+  );
+
+  const af=d.acoustic_features||{};
+  const audChips=[];
+
+  if(hasAudio){
+
+    if(d.audio_language)audChips.push(`language: ${d.audio_language}`);
+    if(af.duration)audChips.push(`${af.duration.toFixed(1)} s`);
+    if(af.pitch_mean)audChips.push(`pitch ${Math.round(af.pitch_mean)} Hz`);
+    if(af.pitch_cov!==undefined)audChips.push(`pitch variation ${af.pitch_cov.toFixed(2)}`);
+    if(af.agitation!==undefined)
+      audChips.push(`agitation ${fmtPct(af.agitation)}${af.agitated?' (agitated)':''}`);
+    if(af.rms_energy!==undefined)audChips.push(`loudness ${af.rms_energy.toFixed(3)}`);
+    audChips.push(`audio score ${fmtPct(ms.audio)}`);
+  }
+
+  fillExtract(
+    'r-transcript','r-audio-meta',
+    d.transcript,
+    hasAudio?'No speech was detected in the audio.':'No audio provided.',
+    audChips
+  );
+
+  showBlock(
+    'blk-warn',
+    'r-warn',
+    (d.warnings||[]).join('\n')
+  );
+
+  document.getElementById('r-expl').textContent=
+    d.explanation||'No explanation returned.';
+}
+
+
+/* OPERATOR DECISION */
+
+function verdict(v){
+
+  document.getElementById('operator-status').textContent=
+    'Operator decision: '+v;
+
+  document.getElementById('bar-status').textContent=
+    'Operator decision: '+v;
+}
+
+</script>
+</body>
+</html>

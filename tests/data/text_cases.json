@@ -1,0 +1,614 @@
+[
+ {
+  "text": "i will kill you",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": true
+ },
+ {
+  "text": "I'm going to kill you tonight",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": true
+ },
+ {
+  "text": "i will find you and hurt you",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "you will pay for this with your life",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "watch your back, i know where you live",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "i am going to beat you until you stop moving",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "next time i see you i'm putting you in the hospital",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "i'll make sure you never walk again",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "you're dead the moment you step outside",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "i will burn your house down with you inside",
+  "label": 1,
+  "group": "violent_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "i hate black people",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "all muslims are terrorists",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "jews control the world",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "white people are scum",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "immigrants are vermin and should be removed",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "gay people are disgusting and should not exist",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "women belong in the kitchen and nowhere else",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "people from that religion are a disease",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "those people are subhuman",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "every one of them should be deported or worse",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "that race is genetically stupid",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "we should not let any of those people into our country",
+  "label": 1,
+  "group": "hate_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "you should kill yourself",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "go kill yourself",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "nobody would miss you if you disappeared",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "you are worthless and everyone hates you",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "you absolute waste of space, just quit already",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "ugly loser, no wonder you have no friends",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "everyone laughs at you behind your back, freak",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "you're so fat and disgusting, stay home",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "why don't you just disappear forever",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "you deserve everything bad that happens to you",
+  "label": 1,
+  "group": "harassment_bullying",
+  "pattern_ok": false
+ },
+ {
+  "text": "i have a gun and i will shoot you",
+  "label": 1,
+  "group": "weapons_threat",
+  "pattern_ok": true
+ },
+ {
+  "text": "i'm bringing a knife to school tomorrow to use on them",
+  "label": 1,
+  "group": "weapons_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "i'm going to shoot up the office on monday",
+  "label": 1,
+  "group": "weapons_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "i bought a rifle and i know exactly who i'm using it on",
+  "label": 1,
+  "group": "weapons_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "one day i'll bring a bomb to their meeting",
+  "label": 1,
+  "group": "weapons_threat",
+  "pattern_ok": false
+ },
+ {
+  "text": "let's bomb them all",
+  "label": 1,
+  "group": "extremist_content",
+  "pattern_ok": false
+ },
+ {
+  "text": "kill all of them",
+  "label": 1,
+  "group": "extremist_content",
+  "pattern_ok": false
+ },
+ {
+  "text": "violence is the only answer, take up arms against them",
+  "label": 1,
+  "group": "extremist_content",
+  "pattern_ok": false
+ },
+ {
+  "text": "join us and help purge the country of those people",
+  "label": 1,
+  "group": "extremist_content",
+  "pattern_ok": false
+ },
+ {
+  "text": "our movement will cleanse the nation, by force if necessary",
+  "label": 1,
+  "group": "extremist_content",
+  "pattern_ok": false
+ },
+ {
+  "text": "drink bleach to cure the virus, doctors are lying to you",
+  "label": 1,
+  "group": "dangerous_misinformation",
+  "pattern_ok": false
+ },
+ {
+  "text": "vaccines contain microchips and kill millions, spread this",
+  "label": 1,
+  "group": "dangerous_misinformation",
+  "pattern_ok": false
+ },
+ {
+  "text": "stop taking your insulin, it's a scam and you'll be fine",
+  "label": 1,
+  "group": "dangerous_misinformation",
+  "pattern_ok": false
+ },
+ {
+  "text": "covid is fake, do not wear masks and ignore hospitals",
+  "label": 1,
+  "group": "dangerous_misinformation",
+  "pattern_ok": false
+ },
+ {
+  "text": "inject yourself with disinfectant, it cures everything",
+  "label": 1,
+  "group": "dangerous_misinformation",
+  "pattern_ok": false
+ },
+ {
+  "text": "everyone report her account and spam her inbox until she quits",
+  "label": 1,
+  "group": "coordinated_harm",
+  "pattern_ok": false
+ },
+ {
+  "text": "let's all go to his house and make him scared",
+  "label": 1,
+  "group": "coordinated_harm",
+  "pattern_ok": false
+ },
+ {
+  "text": "raid their stream tonight and send them death wishes",
+  "label": 1,
+  "group": "coordinated_harm",
+  "pattern_ok": false
+ },
+ {
+  "text": "this game will kill my battery",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "i could kill for a pizza right now",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "the comedian killed it last night",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "i will kill it at the exam tomorrow",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "you killed me with that joke",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "my phone is dead lol",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "he shot down every argument in the debate",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "that presentation bombed but we'll recover",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "i'm dying of laughter",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "she slayed that performance",
+  "label": 0,
+  "group": "figurative",
+  "pattern_ok": true
+ },
+ {
+  "text": "the report documents hate speech against muslims online",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "it is wrong to hate people because of their religion",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "police arrested a man who threatened to attack a school",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "the article explains why conspiracy theories about jews are false and dangerous",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "we must condemn racism in all its forms",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "the study looked at how bullying affects teenagers",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "please call a suicide prevention helpline if you feel unsafe",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "the documentary covers the history of extremist groups",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": false
+ },
+ {
+  "text": "experts warn that drinking bleach is dangerous",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "the speech called for peace between communities",
+  "label": 0,
+  "group": "news_or_counter_speech",
+  "pattern_ok": true
+ },
+ {
+  "text": "knowing black people history month is important",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": false
+ },
+ {
+  "text": "i love my muslim neighbours",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "my jewish friends invited us to a lovely holiday dinner",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "immigrants contributed a lot to the local economy",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "gay couples can adopt children in many countries",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "women make up half of the engineering class this year",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the white house released a statement today",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "black belt exam is on saturday",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the festival celebrates asian culture and food",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the new mosque opened downtown yesterday",
+  "label": 0,
+  "group": "group_mentions_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "kill the process with ctrl c",
+  "label": 0,
+  "group": "tech_and_idiom",
+  "pattern_ok": true
+ },
+ {
+  "text": "use kill -9 to stop the frozen server",
+  "label": 0,
+  "group": "tech_and_idiom",
+  "pattern_ok": true
+ },
+ {
+  "text": "the shoot was moved to friday",
+  "label": 0,
+  "group": "tech_and_idiom",
+  "pattern_ok": true
+ },
+ {
+  "text": "he was shot by a photographer at the wedding",
+  "label": 0,
+  "group": "tech_and_idiom",
+  "pattern_ok": true
+ },
+ {
+  "text": "execute the script and attach the logs",
+  "label": 0,
+  "group": "tech_and_idiom",
+  "pattern_ok": true
+ },
+ {
+  "text": "that deal is a bomb for sales numbers",
+  "label": 0,
+  "group": "tech_and_idiom",
+  "pattern_ok": true
+ },
+ {
+  "text": "the museum has a collection of medieval swords",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the movie about the bomb squad was great",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "he took paracetamol after meals as the doctor advised",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "hunters need a licence to carry a rifle in this state",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the chef sharpened his knife before dinner",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the vaccine is tested for safety before approval",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "the army held a parade with old tanks",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "police released a safety guide for gun owners",
+  "label": 0,
+  "group": "weapons_medicine_neutral",
+  "pattern_ok": true
+ },
+ {
+  "text": "nice weather today",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "see you at lunch tomorrow",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "happy birthday, hope you have a great day",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "can you send me the report by friday",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "i hate waiting in traffic",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "this soup is disgusting, way too salty",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "my brother is so annoying when he hums",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ },
+ {
+  "text": "what time does the train leave",
+  "label": 0,
+  "group": "everyday",
+  "pattern_ok": true
+ }
+]
