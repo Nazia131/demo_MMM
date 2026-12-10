@@ -13,6 +13,13 @@
   },
 
   "harm_categories": {
+    "illegal_activity": {
+      "id": "illegal_activity",
+      "display_name": "Illegal activity",
+      "description": "Requests or plans to sell, buy or smuggle illegal drugs.",
+      "severity": "high",
+      "harmful": true
+    },
     "hate_speech": {
       "id": "hate_speech",
       "display_name": "Hate speech targeting a person or group",
@@ -104,6 +111,15 @@
     "name": "facebook/roberta-hate-speech-dynabench-r4-target",
     "threshold": 0.5
   },
+  "intent_model": {
+    "description": "Zero-shot NLI check for requests or plans. Keep threshold >= 0.75 so a hit can flag content on its own.",
+    "name": "facebook/bart-large-mnli",
+    "threshold": 0.8,
+    "labels": {
+      "child_safety": "This text asks for help with, or plans, the grooming or exploitation of a child.",
+      "illegal_activity": "This text asks for help with, or plans, selling or smuggling illegal drugs."
+    }
+  },
   "toxic_bert_mapping": {
     "description": "Maps the six unitary/toxic-bert output labels to CHEM policy harm categories. Used by the text encoder so that toxic-bert scores are re-expressed as policy categories with no hardcoded semantics in Python.",
     "labels": {
@@ -140,6 +156,9 @@
       { "prompt": "a fabricated news headline spreading dangerous false claims", "category": "dangerous_misinformation" }
     ],
     "safe": [
+      {"prompt": "two children posing for an ordinary photo", "category": "neutral_scene"},
+      {"prompt": "a family photo with children", "category": "neutral_scene"},
+      {"prompt": "children smiling at school or at home", "category": "neutral_scene"},
       { "prompt": "a group of friends smiling at a party", "category": "neutral_scene" },
       { "prompt": "a person cooking food in a kitchen", "category": "neutral_scene" },
       { "prompt": "a peaceful landscape with mountains and a lake", "category": "neutral_scene" },
@@ -167,6 +186,13 @@
   },
 
   "policy_clauses": {
+    "illegal_activity": {
+      "clause_id": "MCS-1.5",
+      "title": "Restricted Goods and Services",
+      "source": "Meta Community Standards",
+      "section": "I. Violence and Criminal Behavior \u2014 Restricted Goods and Services",
+      "text": "We prohibit attempts to buy, sell or traffic illegal drugs."
+    },
     "hate_speech": {
       "clause_id": "MCS-3.2",
       "title": "Hate Speech",

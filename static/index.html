@@ -962,7 +962,9 @@ const CATS = [
   {key:'hate_speech',label:'Hate Speech'},
   {key:'harassment_bullying',label:'Harassment'},
   {key:'weapons_threat',label:'Weapons'},
-  {key:'extremist_content',label:'Extremism'}
+  {key:'extremist_content',label:'Extremism'},
+  {key:'child_safety',label:'Child Safety'},
+  {key:'illegal_activity',label:'Illegal Activity'}
 ];
 
 const catsEl = document.getElementById('cats');
@@ -1531,7 +1533,7 @@ function renderResult(d){
   });
 
 
-  /* Only the five remaining categories are rendered */
+  /* Render one bar per category */
 
   CATS.forEach(c=>{
 

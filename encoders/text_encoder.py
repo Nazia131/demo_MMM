@@ -118,7 +118,37 @@ class TextEncoder:
         except Exception as exc:
             print(f"[CHEM][text_encoder] Hate model unavailable, using rules: {exc}")
 
+        # --- zero-shot check for harmful requests/plans (optional) -----------
+        intent_cfg = self._config.get("intent_model", {})
+        self._intent_threshold = float(intent_cfg.get("threshold", 0.8))
+        self._intent_labels: Dict[str, str] = intent_cfg.get("labels", {})
+        self._intent_pipe = None
+        try:
+            from transformers import pipeline
+
+            print(f"[CHEM][text_encoder] Loading {intent_cfg['name']} for intent ...")
+            self._intent_pipe = pipeline(
+                "zero-shot-classification",
+                model=intent_cfg["name"],
+                device=0 if self.device == "cuda" else -1,
+            )
+        except Exception as exc:
+            print(f"[CHEM][text_encoder] Intent model unavailable: {exc}")
+
     # ------------------------------------------------------------------ utils
+    def _intent_scores(self, text: str) -> Dict[str, float]:
+        """``{category: probability}`` that ``text`` matches each intent label."""
+        if self._intent_pipe is None or not text.strip():
+            return {}
+        by_sentence = {v: k for k, v in self._intent_labels.items()}
+        out = self._intent_pipe(
+            text,
+            candidate_labels=list(by_sentence),
+            hypothesis_template="{}",
+            multi_label=True,  # each category is judged on its own
+        )
+        return {by_sentence[l]: float(p) for l, p in zip(out["labels"], out["scores"])}
+
     def _hate_score(self, text: str) -> Optional[float]:
         """Probability that ``text`` is hate speech, or None if no model/text."""
         if self._hate_model is None or not text.strip():
@@ -273,6 +303,14 @@ class TextEncoder:
                 hate, best_per_category.get("hate_speech", 0.0)
             )
 
+        intent = {
+            category: prob
+            for category, prob in self._intent_scores(text).items()
+            if prob >= self._intent_threshold
+        }
+        for category, prob in intent.items():
+            best_per_category[category] = max(prob, best_per_category.get(category, 0.0))
+
         for category, prob in sorted(
             best_per_category.items(), key=lambda kv: kv[1], reverse=True
         ):
@@ -301,6 +339,8 @@ class TextEncoder:
 
         if hate is not None and hate >= self._hate_threshold:
             harm_score = max(harm_score, hate)
+
+        harm_score = max([harm_score, *intent.values()])
 
         print(
             f"[CHEM][text_encoder] -> {len(elements)} element(s), "
