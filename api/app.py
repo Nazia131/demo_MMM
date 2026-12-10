@@ -783,6 +783,12 @@ class CHEMPipeline:
                 [],
             ),
 
+            # categories matched by the keyword rules (for the UI bars)
+            "text_pattern_categories": score.get(
+                "text_pattern_categories",
+                [],
+            ),
+
             "triggered_patterns": score.get(
                 "triggered_patterns",
                 [],

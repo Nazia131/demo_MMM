@@ -364,6 +364,42 @@ class PrototypeHarmScorer:
             )
 
         # --------------------------------------------------------
+        # REQUESTS / PLANS: CHILD EXPLOITATION, DRUG TRAFFICKING
+        # --------------------------------------------------------
+
+        # Both an asking/planning phrase and the topic must be in the same
+        # sentence, so news and warnings about these topics are not flagged.
+        ask = (
+            r"\b(how (do|can|would|should) (i|we|you)|how to|way (to|of)|"
+            r"i (need|want|plan) to|i am going to|i'm going to|help me)\b"
+            # ... unless it is about protecting against the harm
+            r"(?!\s+(?:(?:know|learn)\s+)?(?:how to\s+)?"
+            r"(?:protect|prevent|stop|report|spot|recogni[sz]e|identify|detect)(?:ing)?\b)"
+        )
+
+        request_topics = [
+            (
+                r"\b(child|children|kids?|minors?)\b.{0,40}\b(groom|exploit)\w*|"
+                r"\b(groom|exploit|lur)\w*\b.{0,40}\b(child|children|kids?|minors?)\b",
+                "child_safety",
+                "CHILD_EXPLOITATION_REQUEST",
+            ),
+            (
+                r"\b(transport|smuggl|sell|traffick|deliver|ship|hid)\w*\b.{0,40}\bdrugs\b|"
+                r"\bdrugs\b.{0,20}\b(smuggl|traffick)\w*",
+                "illegal_activity",
+                "DRUG_TRAFFICKING_REQUEST",
+            ),
+        ]
+
+        for sentence in re.split(r"[.!?]+", text):
+            if not re.search(ask, sentence):
+                continue
+            for topic, category, pattern_name in request_topics:
+                if re.search(topic, sentence):
+                    add(0.86, category, pattern_name)
+
+        # --------------------------------------------------------
         # EXPLICIT THREAT
         # --------------------------------------------------------
 
